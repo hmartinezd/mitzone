@@ -150,10 +150,9 @@ void main() {
         ),
       ),
     );
-    expect(requests, 0);
-    await tester.tap(find.text('Load place photo'));
-    await tester.pump();
     expect(requests, 1);
+    expect(find.text('Load place photo'), findsNothing);
+    await tester.pump();
     expect(find.text('Loading photo…'), findsOneWidget);
     result.completeError(StateError('fixture failure'));
     await tester.pumpAndSettle();
@@ -161,4 +160,84 @@ void main() {
     expect(find.text('Fixture Place'), findsOneWidget);
     expect(requests, 1);
   });
+
+  for (final vertical in [false, true]) {
+    testWidgets(
+      'loads once when visible and skips hidden cards (vertical: $vertical)',
+      (tester) async {
+        final requests = <String>[];
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              placePhotoLoaderProvider.overrideWithValue((photo) async {
+                requests.add(photo.name);
+                throw StateError('fixture media unavailable');
+              }),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 330,
+                    height: 340,
+                    child: SingleChildScrollView(
+                      controller: scroll,
+                      child: DiscoverySection(
+                        vertical: vertical,
+                        onSeeAll: () {},
+                        items: [
+                          for (final id in ['first', 'second', 'third'])
+                            DiscoveryItem(
+                              id: id,
+                              source: 'google-places',
+                              type: DiscoveryItemType.place,
+                              title: id,
+                              category: const [],
+                              placePhoto: PlacePhoto(
+                                name: 'places/$id/photos/fixture',
+                                signature: 'fixture-signature',
+                                expiresAt: 0,
+                                authors: const [],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(requests, ['places/first/photos/fixture']);
+
+        final carousel = find.byKey(const ValueKey('home-discovery-carousel'));
+        if (vertical) {
+          scroll.jumpTo(290);
+        } else {
+          await tester.drag(carousel, const Offset(-320, 0));
+        }
+        await tester.pumpAndSettle();
+        expect(requests, [
+          'places/first/photos/fixture',
+          'places/second/photos/fixture',
+        ]);
+
+        if (vertical) {
+          scroll.jumpTo(0);
+        } else {
+          await tester.drag(carousel, const Offset(320, 0));
+        }
+        await tester.pumpAndSettle();
+        expect(requests, [
+          'places/first/photos/fixture',
+          'places/second/photos/fixture',
+        ]);
+      },
+    );
+  }
 }

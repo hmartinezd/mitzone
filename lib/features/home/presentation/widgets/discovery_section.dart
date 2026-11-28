@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -248,6 +249,67 @@ class _MissingPhoto extends StatelessWidget {
   );
 }
 
+// The same card appears in a horizontal carousel and a vertical scrolling
+// page. Check actual painted bounds against every enclosing viewport so
+// building off-screen cards doesn't trigger any Google media requests.
+class _VisiblePhoto extends SingleChildRenderObjectWidget {
+  const _VisiblePhoto({required this.onVisible, required super.child});
+
+  final VoidCallback onVisible;
+
+  @override
+  _RenderVisiblePhoto createRenderObject(BuildContext context) =>
+      _RenderVisiblePhoto(onVisible);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderVisiblePhoto object) {
+    object.onVisible = onVisible;
+  }
+}
+
+class _RenderVisiblePhoto extends RenderProxyBox {
+  _RenderVisiblePhoto(this.onVisible);
+
+  VoidCallback onVisible;
+  bool _scheduled = false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!attached || !hasSize || size.isEmpty) return;
+
+      final bounds = MatrixUtils.transformRect(
+        getTransformTo(null),
+        Offset.zero & size,
+      );
+      var visible = bounds;
+      RenderObject? current = parent;
+      while (current != null && !visible.isEmpty) {
+        if (current is RenderAbstractViewport) {
+          visible = visible.intersect(
+            MatrixUtils.transformRect(
+              current.getTransformTo(null),
+              current.paintBounds,
+            ),
+          );
+        } else if (current is RenderView) {
+          visible = visible.intersect(current.paintBounds);
+        }
+        current = current.parent;
+      }
+      // Don't fetch for a sliver of a neighbouring carousel card.
+      if (!visible.isEmpty &&
+          visible.width * visible.height >= bounds.width * bounds.height * .1) {
+        onVisible();
+      }
+    });
+  }
+}
+
 class _GooglePlacePhoto extends ConsumerStatefulWidget {
   const _GooglePlacePhoto({required this.photo, super.key});
 
@@ -318,17 +380,12 @@ class _GooglePlacePhotoState extends ConsumerState<_GooglePlacePhoto> {
           aspectRatio: 16 / 9,
           child: image != null
               ? RawImage(image: image, fit: BoxFit.cover)
-              : !_requested
-              ? ColoredBox(
-                  color: theme.colorScheme.surfaceContainerLow,
-                  child: Center(
-                    child: TextButton(
-                      onPressed: _load,
-                      child: const Text('Load place photo'),
-                    ),
-                  ),
+              : !_requested && TickerMode.valuesOf(context).enabled
+              ? _VisiblePhoto(
+                  onVisible: _load,
+                  child: const _MissingPhoto(loading: true),
                 )
-              : _MissingPhoto(loading: _loading),
+              : _MissingPhoto(loading: !_requested || _loading),
         ),
         if (image != null)
           Padding(

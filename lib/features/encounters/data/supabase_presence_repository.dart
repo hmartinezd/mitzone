@@ -4,10 +4,7 @@ import '../domain/presence_repository.dart';
 import 'foreground_presence_service.dart';
 
 class SupabasePresenceRepository
-    implements
-        PresenceRepository,
-        ForegroundPresenceGateway,
-        ForegroundPresenceRefreshGateway {
+    implements PresenceRepository, ForegroundPresenceResumeGateway {
   SupabasePresenceRepository(this.client);
   final SupabaseClient client;
   String? _foregroundEvidenceId;
@@ -51,6 +48,33 @@ class SupabasePresenceRepository
     _foregroundEvidenceId = evidence.id;
     _foregroundOwnerId = subject;
     return evidence.expiresAt!;
+  }
+
+  @override
+  Future<bool> restoreForegroundLease(DateTime expectedExpiry) async {
+    final subject = client.auth.currentUser?.id;
+    if (subject == null || !expectedExpiry.isAfter(DateTime.now().toUtc())) {
+      return false;
+    }
+    // Match the server-issued expiry saved on this device, rather than adopting
+    // a different lease the same account may have started elsewhere.
+    final lease = await client
+        .from('presence_evidence')
+        .select('id')
+        .eq('subject_user_id', subject)
+        .eq('source', 'geolocation')
+        .eq('consent_scope', 'foreground-explicit')
+        .eq('expires_at', expectedExpiry.toUtc().toIso8601String())
+        .maybeSingle();
+    final evidenceId = lease?['id'] as String?;
+    if (evidenceId == null ||
+        client.auth.currentUser?.id != subject ||
+        !expectedExpiry.isAfter(DateTime.now().toUtc())) {
+      return false;
+    }
+    _foregroundEvidenceId = evidenceId;
+    _foregroundOwnerId = subject;
+    return true;
   }
 
   @override

@@ -258,6 +258,7 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
         final result = resuming
             ? await service.refresh(
                 consent: consent,
+                resumeExpiry: expiresAt,
                 isStillAuthorized: () =>
                     canObserve &&
                     expiresAt != null &&

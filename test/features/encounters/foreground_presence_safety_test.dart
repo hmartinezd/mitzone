@@ -72,6 +72,32 @@ class _Gateway
   }
 }
 
+class _RestorableGateway extends _Gateway
+    implements ForegroundPresenceResumeGateway {
+  _RestorableGateway(this.expiry);
+
+  final DateTime expiry;
+  int restores = 0;
+  int refreshes = 0;
+  Completer<bool>? pendingRestore;
+
+  @override
+  Future<bool> restoreForegroundLease(DateTime expectedExpiry) async {
+    restores++;
+    if (pendingRestore case final pending?) return pending.future;
+    return expectedExpiry == expiry;
+  }
+
+  @override
+  Future<DateTime> refreshForegroundPresence({
+    required double latitude,
+    required double longitude,
+  }) async {
+    refreshes++;
+    return expiry;
+  }
+}
+
 final _account = StateProvider<String>((ref) => 'account-a');
 
 Widget _app(
@@ -294,6 +320,43 @@ void main() {
     },
   );
 
+  testWidgets(
+    'explicit Resume after restart refreshes the existing lease and restarts the timer',
+    (tester) async {
+      final storage = MemoryLocalStorage();
+      final preferences = ForegroundPresencePreferences(storage, 'account-a');
+      final expiry = DateTime.now().toUtc().add(const Duration(minutes: 20));
+      await preferences.saveConsent();
+      await preferences.saveExpiry(expiry);
+      final location = _Location();
+      final gateway = _RestorableGateway(expiry);
+      final service = ForegroundPresenceService(
+        location: location,
+        presence: gateway,
+      );
+      await tester.pumpWidget(_app(storage, service));
+      await tester.pumpAndSettle();
+      expect(location.calls, 0);
+      expect(gateway.restores, 0);
+
+      await tester.tap(find.text('Resume presence'));
+      await tester.pumpAndSettle();
+      expect(location.calls, 1);
+      expect(service.expiresAt, expiry);
+      expect(gateway.restores, 1);
+      expect(gateway.refreshes, 1);
+      expect(gateway.records, 0);
+
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump();
+      expect(location.calls, 2);
+      expect(gateway.restores, 1);
+      expect(gateway.refreshes, 2);
+      expect(gateway.records, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('account switch requires independent consent', (tester) async {
     final storage = MemoryLocalStorage();
     await ForegroundPresencePreferences(storage, 'account-a').saveConsent();
@@ -317,6 +380,29 @@ void main() {
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('Resume rechecks foreground authorization after lease lookup', () async {
+    final expiry = DateTime.now().toUtc().add(const Duration(minutes: 20));
+    final location = _Location();
+    final pending = Completer<bool>();
+    final gateway = _RestorableGateway(expiry)..pendingRestore = pending;
+    final service = ForegroundPresenceService(
+      location: location,
+      presence: gateway,
+    );
+    var foreground = true;
+    final refresh = service.refresh(
+      consent: true,
+      resumeExpiry: expiry,
+      isStillAuthorized: () => foreground,
+    );
+    expect(gateway.restores, 1);
+    foreground = false;
+    pending.complete(true);
+    expect(await refresh, ForegroundPresenceStatus.denied);
+    expect(location.calls, 0);
+    expect(gateway.refreshes, 0);
   });
 
   testWidgets(

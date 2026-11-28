@@ -20,6 +20,11 @@ abstract interface class ForegroundPresenceRefreshGateway {
   });
 }
 
+abstract interface class ForegroundPresenceResumeGateway
+    implements ForegroundPresenceGateway, ForegroundPresenceRefreshGateway {
+  Future<bool> restoreForegroundLease(DateTime expectedExpiry);
+}
+
 class DemoForegroundPresenceGateway implements ForegroundPresenceGateway {
   const DemoForegroundPresenceGateway();
   @override
@@ -61,10 +66,12 @@ class ForegroundPresenceService {
   Future<ForegroundPresenceStatus> refresh({
     required bool consent,
     bool Function()? isStillAuthorized,
+    DateTime? resumeExpiry,
   }) => _submit(
     consent: consent,
     isStillAuthorized: isStillAuthorized,
     refresh: true,
+    resumeExpiry: resumeExpiry,
   );
 
   Future<ForegroundPresenceStatus> _submit({
@@ -72,12 +79,14 @@ class ForegroundPresenceService {
     required bool refresh,
     void Function()? onLocationResolved,
     bool Function()? isStillAuthorized,
+    DateTime? resumeExpiry,
   }) async {
     if (!consent) return ForegroundPresenceStatus.denied;
     if (refresh && presence is! ForegroundPresenceRefreshGateway) {
       return ForegroundPresenceStatus.unavailable;
     }
-    if (refresh && (expiresAt == null || !now().isBefore(expiresAt!))) {
+    final deadline = expiresAt ?? resumeExpiry;
+    if (refresh && (deadline == null || !now().isBefore(deadline))) {
       return ForegroundPresenceStatus.unavailable;
     }
     if (_recording) return ForegroundPresenceStatus.unavailable;
@@ -85,6 +94,20 @@ class ForegroundPresenceService {
     final generation = _generation;
     lastLocationFailure = null;
     try {
+      if (refresh && expiresAt == null) {
+        final gateway = presence;
+        if (gateway is! ForegroundPresenceResumeGateway ||
+            !await gateway.restoreForegroundLease(deadline!)) {
+          return ForegroundPresenceStatus.unavailable;
+        }
+        if (generation != _generation ||
+            (isStillAuthorized != null && !isStillAuthorized())) {
+          return ForegroundPresenceStatus.denied;
+        }
+        if (!now().isBefore(deadline)) {
+          return ForegroundPresenceStatus.unavailable;
+        }
+      }
       final observation = await location.observeForeground().timeout(
         const Duration(seconds: 20),
         onTimeout: () => throw const ForegroundLocationException(
@@ -118,11 +141,9 @@ class ForegroundPresenceService {
             );
       _recordRequest = request;
       final returnedExpiry = await request;
-      if (!refresh ||
-          expiresAt == null ||
-          returnedExpiry.isBefore(expiresAt!)) {
-        expiresAt = returnedExpiry;
-      }
+      expiresAt = refresh && deadline!.isBefore(returnedExpiry)
+          ? deadline
+          : returnedExpiry;
       return ForegroundPresenceStatus.recorded;
     } on ForegroundLocationException catch (error) {
       lastLocationFailure = error.failure;

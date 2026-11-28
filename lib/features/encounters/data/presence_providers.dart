@@ -38,8 +38,7 @@ final foregroundPresenceServiceProvider = Provider<ForegroundPresenceService>((
   );
 });
 
-class _RepositoryForegroundGateway
-    implements ForegroundPresenceGateway, ForegroundPresenceRefreshGateway {
+class _RepositoryForegroundGateway implements ForegroundPresenceResumeGateway {
   const _RepositoryForegroundGateway(this.repository);
   final PresenceRepository repository;
   @override
@@ -52,6 +51,14 @@ class _RepositoryForegroundGateway
   );
   @override
   Future<void> stopForegroundPresence() => repository.stopForegroundPresence();
+  @override
+  Future<bool> restoreForegroundLease(DateTime expectedExpiry) async {
+    final source = repository;
+    return source is ForegroundPresenceResumeGateway &&
+        await (source as ForegroundPresenceResumeGateway)
+            .restoreForegroundLease(expectedExpiry);
+  }
+
   @override
   Future<DateTime> refreshForegroundPresence({
     required double latitude,

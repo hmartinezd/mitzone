@@ -30,3 +30,31 @@ Registration confirmation currently depends on the selected Supabase Site URL/
 email template because signup does not pass emailRedirectTo. Recovery allowlist
 verification alone is insufficient. Current runtime configuration/signing and
 physical devices have not been supplied/selected by this local test batch.
+
+## Dev two-emulator validation — 2026-11-28
+
+The Android debug build from `7ee4daf` ran on `emulator-5554` and
+`emulator-5556` with separate approved accounts in Dev
+(`bqlerixwfusmfesfhupz`). The devices shared a simulated Tampa location. This
+validates the hosted app-to-backend flow with a location fixture. Physical
+co-presence and real-device acceptance remain open.
+
+- Both users explicitly activated foreground presence. Dev showed at least four
+  successful refreshes per account and 301 seconds of continuous overlap in
+  compatible coarse contexts. The same encounter was visible to both accounts.
+- Account A sent a request through **Say Hi**. Account B accepted through
+  **Accept**. Dev showed the accepted request and the same connection to both
+  accounts. Each received a test message in the already-open conversation.
+- Before the successful run, Android put `5554` to sleep at its 60-second screen
+  timeout. The app paused foreground refresh, and Dev recorded only 64 seconds
+  of overlap. A longer emulator screen timeout kept the Home screen visible on
+  the successful run.
+- A Flutter regression reproduced a separate **Resume presence** failure
+  after a process restart. The app restored the displayed expiry, but the
+  refresh service and repository had lost the lease held in memory. The local
+  fix looks up the current account's matching unexpired lease only after an
+  explicit **Resume presence** tap, rechecks foreground authorization, and
+  refreshes the existing lease with its original expiry. The new tests cover
+  explicit resume, rescheduling, cancellation on loss of foreground
+  authorization, and a missing or expired lease. Flutter analysis, 73 focused
+  tests, and the Android debug build passed.

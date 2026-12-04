@@ -1,6 +1,79 @@
 # Private beta distribution — current blockers and next actions
 
-Reviewed 2026-11-04. This is preparation and local inspection, not authorization to sign with new credentials, upload, publish, deploy migrations or write production data. No new paid service is required by this plan.
+## Friends-and-family checklist — 2026-12-02
+
+The canonical checkout matched GitHub `main` at `ceb3967`. The core journey
+passed on Dev with two Android emulators, including mutual connection and
+messages in both directions. That evidence is recorded in
+[the two-device smoke test](beta-two-device-smoke.md).
+
+### Release blockers
+
+- **Isolated backend and onboarding.** Designate an owner-approved beta Supabase
+  project. The existing Staging project has historical schema and Auth URL
+  verification, but still needs current function, RLS and Auth verification
+  with the beta candidate. The canonical checkout has a template, but no
+  `config/beta.json`. Compile only the approved beta URL and its public
+  publishable key into the release. Provider keys, SMTP credentials, and
+  Supabase privileged keys stay on the backend. Check the compiled artifact
+  for the expected beta endpoint before distributing it.
+- **Access for external testers.** Invite email addresses through the store
+  testing track. Testers then create separate app accounts through email and
+  password. The store invite and Supabase account are independent. The last
+  documented Staging setup had email confirmation enabled and custom SMTP
+  disabled. Supabase's built-in mailer does not send to non-team addresses.
+  Use an approved mail sender or owner-provisioned beta accounts with a verified
+  recovery path. Verify one non-team signup, email confirmation and password
+  reset with the signed candidate. If signups are meant to be invite-only at the
+  backend, confirm that policy separately. A store invite alone does not
+  restrict the public Auth endpoint.
+- **Android.** The debug APK uses `com.venkoi.mitzone` and targets API 36.
+  Supply the owner-controlled upload key through ignored
+  `android/key.properties`. The release task rejects debug-signing fallback.
+  Confirm Play Console access, the app record and next unused version code,
+  build an isolated signed AAB, and smoke-test it on a physical Android phone.
+  Internal Testing supports up to 100 invited testers. The 12-tester closed
+  test requirement for applicable new personal accounts is a production gate.
+- **iOS only.** TestFlight requires an authorized Apple team, provisioning
+  and App Store Connect app record. This Mac has macOS 14.8.9, Xcode 16.2
+  and the iOS 18.2 SDK. Use a compatible build host with Xcode 26 and the iOS
+  26 SDK or later, sign and smoke-test on a physical iPhone, then submit the
+  first build for external TestFlight review. Android can go first.
+- **Safety and support.** Finish the live Resume, Stop, block and report checks
+  on the selected beta candidate. Verify its account-deletion path, and give
+  testers a named support contact and clear privacy, eligibility and retention
+  information. Assign someone to review reports before invitations go out.
+
+### Important but not blocking
+
+- Use a monitored email address in the Android invitation and TestFlight's
+  built-in feedback on iOS. The app has a user safety reporting flow and
+  in-app status messages. No dedicated product-feedback submission was found.
+- Firebase Analytics and Crashlytics hooks exist. The event names are limited,
+  but the local Firebase platform files are absent and collection was not
+  verified. Treat telemetry as unavailable until an isolated beta Firebase
+  configuration and a privacy-safe test event or crash are verified. The
+  first cohort can use the monitored feedback channel.
+
+### Post-beta improvements
+
+- Add in-app product feedback or richer analytics only if the initial cohort
+  needs them. Push delivery can remain deferred.
+
+**Next:** Approve the isolated project that will serve the Android beta, then
+use one non-team email to verify its signup, confirmation and recovery before
+any tester invitations.
+
+References: [Play internal testing](https://support.google.com/googleplay/android-developer/answer/9845334),
+[Play target SDK policy](https://support.google.com/googleplay/android-developer/answer/11926878),
+[TestFlight external testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers),
+[Apple upload requirements](https://developer.apple.com/support/upcoming-requirements/),
+and [Supabase Auth mail](https://supabase.com/docs/guides/auth/auth-smtp).
+
+## Historical distribution review — 2026-11-04
+
+This review was preparation and local inspection. No new paid service was
+required by that plan.
 
 ## Android: shortest practical validation path
 

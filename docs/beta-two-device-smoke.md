@@ -58,3 +58,31 @@ co-presence and real-device acceptance remain open.
   explicit resume, rescheduling, cancellation on loss of foreground
   authorization, and a missing or expired lease. Flutter analysis, 73 focused
   tests, and the Android debug build passed.
+
+### Follow-up Dev safety checks — 2026-12-02
+
+- The corrected Android debug APK was installed on `5554` and its installed
+  fingerprint matched the local Dev build. The app is ready on Home. The
+  on-device restart test awaits a fresh, manually activated lease. The
+  previous leases expired. Once activated, restart while the lease is valid,
+  leave **Resume presence** untouched for at least 100 seconds, then manually
+  tap it. Confirm that Dev retains the original lease and expiry, starts a new
+  observation segment after the inactive gap, and advances it at the next
+  foreground refresh. Only the automated restart regression has passed so far.
+- The earlier two-emulator run confirmed **Stop** through the normal UI and
+  authenticated reads showed no remaining presence record for either account.
+  Recheck Stop after the corrected build's live Resume test.
+- B blocked the verified test peer A through the app. Dev then showed neither
+  account the encounter, request or connection. Both accounts were denied
+  access through the old conversation's read RPC and direct message reads.
+  Neither could read the other's private profile, presence evidence, or
+  blocked public profile. The test pair remains blocked.
+- Both ordinary test accounts received HTTP 403 when reading reports. The
+  labeled **Other** test submission did not produce a visible receipt or a
+  matching POST in the checked Dev logs. Submission and moderator triage are
+  unverified. Retest with an eligible test pair and a named reviewer before
+  opening the beta to friends and family.
+
+At `ceb3967`, Flutter analysis, 109 focused app tests and five preflight
+tests passed locally. See [the distribution checklist](beta-distribution.md)
+for release configuration and isolation gates.

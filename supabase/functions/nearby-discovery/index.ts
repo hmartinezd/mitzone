@@ -34,7 +34,10 @@ Deno.serve(async (req) => {
     const radius = Math.min(Math.max(Number(body.radiusMeters) || radiusMeters, 100), radiusMeters);
     const count = Math.min(Math.max(Number(body.maxResults) || maxResults, 1), maxResults);
     const google = await fetch("https://places.googleapis.com/v1/places:searchNearby", { method: "POST", signal: AbortSignal.timeout(nearbyProviderTimeoutMs), headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": fieldMask }, body: JSON.stringify({ includedTypes, maxResultCount: count, rankPreference: "DISTANCE", locationRestriction: { circle: { center: { latitude, longitude }, radius } } }) });
-    if (!google.ok) return json({ error: "Discovery provider unavailable" }, 502);
+    if (!google.ok) {
+      await logGoogleSearchError(google);
+      return json({ error: "Discovery provider unavailable" }, 502);
+    }
     const payload = await google.json();
     const candidates = (Array.isArray(payload.places) ? payload.places : []).slice(0, count);
     const items = candidates.flatMap((place: any) => normalize(place, latitude, longitude));
@@ -59,6 +62,36 @@ Deno.serve(async (req) => {
     return json({ items });
   } catch (_) { return json({ error: "Discovery unavailable" }, 500); }
 });
+
+const googleErrorStatuses = new Set([
+  "INVALID_ARGUMENT", "UNAUTHENTICATED", "PERMISSION_DENIED", "NOT_FOUND",
+  "FAILED_PRECONDITION", "RESOURCE_EXHAUSTED", "INTERNAL", "UNAVAILABLE",
+  "DEADLINE_EXCEEDED", "UNKNOWN",
+]);
+const googleErrorReasons = new Set([
+  "API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_NOT_FOUND",
+  "API_KEY_SERVICE_BLOCKED", "API_KEY_IP_ADDRESS_BLOCKED",
+  "API_KEY_HTTP_REFERRER_BLOCKED", "API_KEY_ANDROID_APP_BLOCKED",
+  "API_KEY_IOS_APP_BLOCKED", "SERVICE_DISABLED", "BILLING_DISABLED",
+  "CONSUMER_INVALID", "CONSUMER_SUSPENDED", "CONSUMER_NOT_FOUND",
+  "RATE_LIMIT_EXCEEDED", "QUOTA_EXCEEDED",
+]);
+
+async function logGoogleSearchError(response: Response) {
+  const payload = await response.json().catch(() => null);
+  const error = payload?.error;
+  const details = Array.isArray(error?.details) ? error.details : [];
+  const reason = details.find((detail: any) =>
+    detail?.["@type"] === "type.googleapis.com/google.rpc.ErrorInfo" &&
+    googleErrorReasons.has(detail.reason)
+  )?.reason;
+  console.warn(JSON.stringify({
+    event: "nearby_discovery_google_error",
+    upstreamHttpStatus: response.status,
+    upstreamStatus: googleErrorStatuses.has(error?.status) ? error.status : "UNRECOGNIZED",
+    upstreamReason: reason ?? "UNRECOGNIZED",
+  }));
+}
 
 function normalize(place: any, lat: number, lon: number) {
   if (typeof place.id !== "string" || typeof place.displayName?.text !== "string" || !Number.isFinite(place.location?.latitude) || !Number.isFinite(place.location?.longitude)) return [];

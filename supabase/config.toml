@@ -1,2 +1,6 @@
 [functions.dispatch-push]
 verify_jwt = false
+
+[functions.dispatch-report-alerts]
+# This job requires its own high-entropy trigger secret in the handler.
+verify_jwt = false

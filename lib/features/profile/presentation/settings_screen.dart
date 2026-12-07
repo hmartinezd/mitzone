@@ -35,7 +35,7 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.go(AppRoutes.settingsPrivacy),
               ),
               _SettingsItem(
-                icon: Icons.notifications_none,
+                icon: Icons.notifications_outlined,
                 title: 'Notifications',
                 onTap: () => context.go(AppRoutes.settingsNotifications),
               ),
@@ -175,7 +175,7 @@ class _SettingsItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListTile(
-      leading: Icon(icon, color: theme.colorScheme.primary),
+      leading: Icon(icon, color: theme.colorScheme.onSurfaceVariant),
       title: Text(
         title,
         style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),

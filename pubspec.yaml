@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Supplies the Cupertino back-chevron glyph used by Flutter itself.
+  cupertino_icons: ^1.0.9
   flutter_riverpod: ^3.4.2
   go_router: ^17.4.0
   image_picker: ^1.2.3
@@ -39,9 +41,7 @@ flutter:
     - assets/fonts/EBGaramond-OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt
     - assets/fonts/PlusJakartaSans-OFL.txt
-    - assets/branding/mitzone_app_icon.png
-    - assets/branding/mitzone_logo.jpg
-    - assets/branding/mitzone_logo_square.png
+    - assets/branding/mitzone_logo_master.png
 
   fonts:
     - family: EBGaramond

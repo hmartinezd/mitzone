@@ -80,7 +80,9 @@ class _MitzoneTextFieldState extends State<MitzoneTextField> {
         suffixIcon: widget.showObscureToggle
             ? IconButton(
                 icon: Icon(
-                  _isObscured ? Icons.visibility : Icons.visibility_off,
+                  _isObscured
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
                 onPressed: () => setState(() => _isObscured = !_isObscured),
                 tooltip: _isObscured ? 'Show password' : 'Hide password',

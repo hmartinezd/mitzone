@@ -78,7 +78,7 @@ void main() {
       );
       expect(find.text('private message content'), findsNothing);
       expect(find.byType(TextField), findsNothing);
-      expect(find.byIcon(Icons.send), findsNothing);
+      expect(find.byTooltip('Send message'), findsNothing);
     },
   );
 }

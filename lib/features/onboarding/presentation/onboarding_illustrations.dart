@@ -67,27 +67,31 @@ class OnboardingIllustration2 extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Center(
-      child: Stack(
-        alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.place_outlined,
-            size: 100,
-            color: colorScheme.primary.withValues(alpha: 0.5),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.place_outlined,
+                size: 64,
+                color: colorScheme.secondary,
+              ),
+              const SizedBox(width: AppSpacing.xl),
+              Icon(Icons.people_outline, size: 64, color: colorScheme.primary),
+            ],
           ),
-          Icon(Icons.people_outline, size: 120, color: colorScheme.primary),
-          Positioned(
-            bottom: 20,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _Node(color: colorScheme.secondary, size: 12),
-                const SizedBox(width: AppSpacing.sm),
-                _Node(color: colorScheme.primary, size: 12),
-                const SizedBox(width: AppSpacing.sm),
-                _Node(color: colorScheme.tertiary, size: 12),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Node(color: colorScheme.secondary, size: 12),
+              const SizedBox(width: AppSpacing.sm),
+              _Node(color: colorScheme.primary, size: 12),
+              const SizedBox(width: AppSpacing.sm),
+              _Node(color: colorScheme.tertiary, size: 12),
+            ],
           ),
         ],
       ),
@@ -171,13 +175,26 @@ class _ConnectionPainter extends CustomPainter {
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
-    final center = Offset(size.width / 2, size.height / 2);
-    canvas.drawCircle(center, size.width / 3, paint);
-    canvas.drawLine(center, const Offset(100, 20), paint);
-    canvas.drawLine(center, const Offset(20, 180), paint);
-    canvas.drawLine(center, const Offset(180, 180), paint);
+    final center = size.center(Offset.zero);
+    final ringRadius = size.shortestSide * .31;
+    canvas.drawCircle(center, ringRadius, paint);
+
+    // Connect the ring to the node centers while keeping the handshake clear.
+    for (final node in [
+      Offset(center.dx, 32),
+      Offset(32, size.height - 32),
+      Offset(size.width - 32, size.height - 32),
+    ]) {
+      final direction = node - center;
+      canvas.drawLine(
+        center + direction * (ringRadius / direction.distance),
+        node,
+        paint,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ConnectionPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

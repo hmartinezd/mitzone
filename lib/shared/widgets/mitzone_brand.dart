@@ -26,13 +26,22 @@ class MitzoneBrand extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: alignment,
         children: [
-          if (showText)
+          Image.asset(
+            'assets/branding/mitzone_logo_master.png',
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+          ),
+          if (showText) ...[
+            const SizedBox(height: AppSpacing.sm),
             Text(
               'Mitzone',
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
+          ],
           if (showTagline) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(

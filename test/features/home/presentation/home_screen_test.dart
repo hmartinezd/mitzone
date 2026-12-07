@@ -871,7 +871,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Profile'));
       await tester.pumpAndSettle();
 
       final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));

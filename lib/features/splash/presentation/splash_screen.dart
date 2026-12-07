@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../app/theme/app_gradients.dart';
 import '../../../shared/widgets/mitzone_brand.dart';
 import '../../../shared/widgets/mitzone_loading_indicator.dart';
 
@@ -70,37 +69,32 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppGradients.backgroundAtmospheric,
-        ),
-        child: Stack(
-          children: [
-            Center(
-              child: AnimatedOpacity(
-                opacity: _isVisible ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 800),
-                curve: Curves.easeOut,
-                child: AnimatedScale(
-                  scale: _isVisible ? 1.0 : 0.95,
-                  duration: const Duration(milliseconds: 1200),
-                  curve: Curves.easeOutCubic,
-                  child: const MitzoneBrand(size: 100),
-                ),
+      body: Stack(
+        children: [
+          Center(
+            child: AnimatedOpacity(
+              opacity: _isVisible ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeOut,
+              child: AnimatedScale(
+                scale: _isVisible ? 1.0 : 0.95,
+                duration: const Duration(milliseconds: 1200),
+                curve: Curves.easeOutCubic,
+                child: const MitzoneBrand(size: 100),
               ),
             ),
-            Positioned(
-              bottom: 80,
-              left: 0,
-              right: 0,
-              child: AnimatedOpacity(
-                opacity: _showLoading ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 400),
-                child: const MitzoneLoadingIndicator(compact: true),
-              ),
+          ),
+          Positioned(
+            bottom: 80,
+            left: 0,
+            right: 0,
+            child: AnimatedOpacity(
+              opacity: _showLoading ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 400),
+              child: const MitzoneLoadingIndicator(compact: true),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

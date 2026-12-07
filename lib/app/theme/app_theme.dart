@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -44,6 +45,25 @@ class AppTheme {
       scaffoldBackgroundColor: ValinorColors.canvas,
       fontFamily: 'PlusJakartaSans',
       textTheme: text,
+      iconTheme: const IconThemeData(
+        size: AppSpacing.xxl,
+        color: ValinorColors.blueGray,
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          iconSize: AppSpacing.xxl,
+          foregroundColor: ValinorColors.blueGray,
+          minimumSize: const Size.square(AppSpacing.minInteractiveDimension),
+        ),
+      ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => Icon(
+          Icons.arrow_back,
+          semanticLabel: defaultTargetPlatform == TargetPlatform.android
+              ? MaterialLocalizations.of(context).backButtonTooltip
+              : null,
+        ),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: ValinorColors.canvas,
         elevation: 0,
@@ -112,8 +132,13 @@ class AppTheme {
             fontWeight: FontWeight.w600,
           ),
         ),
-        iconTheme: WidgetStatePropertyAll(
-          const IconThemeData(color: ValinorColors.blueGray),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: AppSpacing.xxl,
+            color: states.contains(WidgetState.selected)
+                ? ValinorColors.blue
+                : ValinorColors.blueGray,
+          ),
         ),
       ),
       dividerTheme: const DividerThemeData(

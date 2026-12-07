@@ -123,7 +123,7 @@ class _RequestState extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.person_add_alt_1),
+                const Icon(Icons.person_add_outlined),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
@@ -168,7 +168,7 @@ class _ConnectionState extends StatelessWidget {
           children: [
             const Row(
               children: [
-                Icon(Icons.people_alt_outlined),
+                Icon(Icons.people_outline),
                 SizedBox(width: AppSpacing.sm),
                 Expanded(child: Text('Your connections')),
               ],

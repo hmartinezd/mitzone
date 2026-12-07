@@ -171,7 +171,9 @@ void main() {
       expect(find.textContaining('Hector'), findsOneWidget);
 
       // Navigate to Edit Profile
-      await tester.tap(find.byIcon(Icons.person_outline)); // Profile tab
+      await tester.tap(
+        find.widgetWithText(NavigationDestination, 'Profile'),
+      ); // Profile tab
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();

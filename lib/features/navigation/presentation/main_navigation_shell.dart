@@ -87,25 +87,21 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
               labelBehavior: isNarrow
                   ? NavigationDestinationLabelBehavior.onlyShowSelected
                   : NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
+              destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
                   label: 'Home',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.explore_outlined),
-                  selectedIcon: Icon(Icons.explore),
                   label: 'Explore',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.people_outline),
-                  selectedIcon: Icon(Icons.people),
                   label: 'Nearby',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
                   label: 'Profile',
                 ),
               ],

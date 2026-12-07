@@ -1,6 +1,147 @@
 # Private beta distribution — current blockers and next actions
 
-## Friends-and-family checklist — 2026-12-02
+## Android Closed Testing — 2026-12-06
+
+| Item | Decision |
+| --- | --- |
+| Play track | Closed Testing |
+| Track name | Mitzone Friends & Family |
+| Initial cohort | 10–20 invited testers |
+| Backend | Mitzone Staging (`https://arnikuoruzadqydhqfoj.supabase.co`) |
+| Feedback | Private WhatsApp group |
+| Candidate | Android 0.1.0 (version code 1, pending Play Console confirmation) |
+| Application ID | `com.venkoi.mitzone` |
+| Tester access | Google Groups, `mitzone-beta-testers@googlegroups.com` |
+| Play status | Owner reported the signed AAB uploaded and under review on 2026-12-07 |
+
+Play membership controls installation. Staging confirmation and password
+recovery still require a working email path for non-team addresses. The last
+verified Staging configuration used Supabase's team-only default mailer. If
+that remains current, the smallest correction is to configure an approved SMTP
+sender on Staging and verify real confirmation and recovery emails on Android
+before inviting testers. This can be done using the submitted candidate.
+See [Staging Auth evidence](beta-staging-auth-urls.md) and
+[Supabase Auth email restrictions](https://supabase.com/docs/guides/auth/auth-smtp).
+
+Use the [signed release candidate](../build/app/outputs/bundle/release/app-release.aab).
+The completed local verification matched the owner-controlled signing certificate,
+read the package and version from the manifest, found the expected Staging endpoint
+and public client key, and found no known privileged credential patterns.
+Certificate SHA-256:
+`83:3F:FE:B5:72:EE:6B:A7:2E:E3:8B:8E:60:C5:96:8A:93:17:C8:69:39:00:12:8D:76:F4:00:05:21:09:FF:13`.
+AAB SHA-256:
+`928c67ba586d7ebc3a2fbd8b08aa7b17391b1e82168f8144374cd8a3e346c9c4`.
+
+### Play Console
+
+1. Select the Mitzone app in the authorized developer account. Confirm permissions
+   to release to testing tracks. If there is no app record, use **All apps →
+   Create app** with owner-approved listing details. Complete applicable Dashboard
+   tasks, including store listing, App content declarations, Data safety,
+   privacy policy, and app access instructions for review.
+2. Open **Test and release → App bundle explorer** and check existing artifacts and
+   releases for version code 1. Verify the registered upload certificate under
+   **Test and release → Setup → App signing** (also accessible through **App
+   integrity**). For a first release follow the Play App Signing setup prompt when
+   authorized. Reuse the existing owner-controlled upload key. Play signs the
+   distributed APKs with the app signing key.
+3. After authorization, open **Test and release → Testing → Closed testing →
+   Create track**, enter **Mitzone Friends & Family**, then **Create track**.
+   Under **Countries / regions**, select the countries where the invited testers
+   use Google Play. Under **Testers → Google Groups**, add
+   `mitzone-beta-testers@googlegroups.com` and save changes. Verify group
+   membership uses the same Google accounts that will opt in on Play.
+   Set a feedback URL or email in Play Console. Share private WhatsApp access
+   directly with the invited cohort if the owner prefers to keep the join link
+   out of the Play opt-in page.
+4. With separate upload approval, open **Manage track → Releases → Create new
+   release**, add the existing AAB, verify Play resolves `com.venkoi.mitzone`
+   and `0.1.0 (1)`, add release notes, then **Next**. Resolve validation errors.
+   If code 1 was already consumed by another artifact, stop for a version decision.
+5. With separate publication approval, confirm the Closed Testing track and use
+   the release review/rollout control. In **Publishing overview** send changes
+   for review when prompted, and publish approved changes if managed publishing
+   holds them. Once the test is available, copy the opt-in link from **Testers**
+   and share it privately. Each tester opts in and installs with the same Google
+   account on the allowlist. Confirm a pilot install from Play before inviting
+   the rest of the cohort.
+
+The 12-testers-for-14-continuous-days rule applies when seeking production
+access from a qualifying personal account created after November 13, 2023.
+Check account eligibility in Play Console and aim for 12–20 opted-in testers
+if the rule applies. See [Closed Testing setup](https://support.google.com/googleplay/android-developer/answer/9845334),
+[release and rollout](https://support.google.com/googleplay/android-developer/answer/9859348),
+[Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+and [personal account requirements](https://support.google.com/googleplay/android-developer/answer/14151465).
+
+### Local candidate results
+
+- The app and its resolved Dart packages contain no Cupertino icon font
+  references. The bundle includes Material Icons. No app dependency change or
+  rebuild was necessary for the Flutter warning.
+- The universal APK derived from the existing bundle matched the owner
+  certificate. A clean install and cold launch succeeded on the Android
+  emulator. Android resolved both `mitzone://auth/callback` and
+  `mitzone://auth/reset-password` to Mitzone. Fine and coarse location
+  permissions were denied and the OS reported both location AppOps as ignored
+  on clean launch. These checks cover Android routing and the initial permission
+  state. The signed-in restart, actual email, and server-side checks below
+  remain pending.
+- On 2026-12-07, the signed candidate showed **Activate presence** on the
+  Android API 37 emulator. With coarse and fine location allowed in the
+  foreground, three AppOps samples over 130 seconds showed no new coarse or
+  fine location access. This covers idle presence with permission granted.
+  Recovery of an active presence lease after restart and Stop still need
+  device and Staging evidence.
+- A signed-in cold restart on the emulator restored the account and showed
+  **Activate presence**. Android AppOps recorded a new fine-location access
+  before any presence action. Home automatically loads nearby events through
+  the discovery location provider, which shares the foreground location
+  adapter with presence. AppOps cannot attribute access to a specific
+  provider or prove a presence write. The broader no-location-on-restart
+  check failed, while active-lease recovery, presence consent and Stop
+  remain open. If zero automatic location access is required, gate the
+  discovery location read behind an explicit discovery action and retest
+  before distribution. No implementation change was made.
+- 54 focused Flutter tests passed for password recovery, explicit presence
+  Resume after restart, no automatic presence refresh, Stop, and blocking.
+  These local tests used test doubles for runtime and backend dependencies.
+- The previous debug installation was preserved in emulator snapshot
+  `mitzone-before-staging-20261206`.
+
+### Pre-invite physical Android validation
+
+Use a clean, USB-authorized physical Android device. Confirm the serial with
+`adb devices -l` and check for an existing installation with
+`adb -s SERIAL shell pm path com.venkoi.mitzone`. Preserve any existing app
+data and stop on a signing mismatch. Use Android
+[bundletool](https://developer.android.com/tools/bundletool) to derive an APK
+set from the preserved AAB. Supply the existing keystore and alias explicitly
+and enter passwords at local prompts or through protected temporary password
+files. Install the matching APK set with `bundletool install-apks --apks=PATH
+--device-id=SERIAL`. For a universal APK, extract `universal.apk` and use
+`adb -s SERIAL install PATH` on the clean phone. Verify the installed version
+and use only approved Staging accounts. Repeat Play-delivered install validation
+after the track is authorized and available.
+
+| Check | Procedure and pass criteria |
+| --- | --- |
+| Email confirmation | Register an eligible controlled Staging address, open the real email on the same Android installation, and confirm that the configured callback opens Mitzone and allows sign-in. Record mail delivery and the observed route without recording the link. Verify a non-team address can receive mail before inviting external testers. |
+| Password recovery | Request recovery on the same installation, open the real email and confirm only a valid recovery link opens password reset. Set a new password, verify sign-in, and check expired/replayed links cannot reset the password. Preserve app data throughout so the PKCE verifier survives. |
+| No automatic presence location | Grant while-in-use permission during an explicit test, then restart during an active lease. Stay on the presence screen without tapping Resume. Check the Android privacy dashboard and reviewer-visible coarse Staging evidence across at least two expected refresh intervals. Expect zero new presence observations or refreshes. Keep discovery off during this check so its separate location path cannot confound the result. |
+| Explicit Resume | Tap Resume and verify only an eligible foreground session refreshes. If process death discarded the in-memory lease, verify the app directs the tester to Stop and explicitly activate again, without silently starting a new lease. Check background and expiry behavior on a real phone. |
+| Stop | Tap Stop during active presence, verify confirmation and removal of the active server record, and observe no new refreshes after navigating away, returning, or restarting. Check an existing accepted chat remains usable. |
+| Block | Use two approved accounts with a real connection. Block B from A, then verify relationship/chat access fails for both, including stale actions. Unblocking must not restore the old relationship or chat. |
+| Report and review | From an eligible UI surface, file a clearly labeled test report against the controlled test account. Verify exactly one matching row with the designated authorized Staging reviewer and confirm ordinary accounts cannot read reports. Keep report contents and identifiers out of screenshots and WhatsApp. |
+
+Record build, device/Android version, time, test result and redacted evidence.
+A single emulator can exercise launch and some app UI behavior. Physical
+presence requires real location and consent, and the block/report flow still
+requires two controlled accounts and an authorized reviewer. Keep the existing
+account deletion, support/privacy, accessibility and Staging security checks
+open until independently verified.
+
+## Historical friends-and-family checklist — 2026-12-02
 
 The canonical checkout matched GitHub `main` at `ceb3967`. The core journey
 passed on Dev with two Android emulators, including mutual connection and

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_entry_coordinator.dart';
 import '../../../app/router/app_entry_resolver_provider.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../shared/widgets/mitzone_brand.dart';
 import '../../../shared/widgets/mitzone_button.dart';
 import '../../../shared/widgets/mitzone_feedback_banner.dart';
 import '../../../shared/widgets/mitzone_page_scaffold.dart';
@@ -138,23 +139,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           children: [
             SafeArea(
               bottom: false,
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                  child: SizedBox(
-                    height: 48,
-                    child: isLastPage
-                        ? const SizedBox.shrink()
-                        : TextButton(
-                            onPressed: _isCompleting
-                                ? null
-                                : _completeOnboarding,
-                            child: const Text('Skip'),
-                          ),
-                  ),
+              child: SizedBox(
+                height: AppSpacing.minInteractiveDimension,
+                width: double.infinity,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const MitzoneBrand(size: 44, showText: false),
+                    if (!isLastPage)
+                      PositionedDirectional(
+                        end: AppSpacing.lg,
+                        top: 0,
+                        bottom: 0,
+                        child: TextButton(
+                          onPressed: _isCompleting ? null : _completeOnboarding,
+                          child: const Text('Skip'),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

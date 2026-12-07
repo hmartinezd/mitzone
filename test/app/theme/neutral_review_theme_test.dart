@@ -30,7 +30,7 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
   });
-  testWidgets('temporary branding renders a title, never the retired logo', (
+  testWidgets('branding renders the approved master image and title', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -40,7 +40,11 @@ void main() {
       ),
     );
     expect(find.text('Mitzone'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+    final logo = tester.widget<Image>(find.byType(Image));
+    expect(
+      logo.image,
+      const AssetImage('assets/branding/mitzone_logo_master.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 }

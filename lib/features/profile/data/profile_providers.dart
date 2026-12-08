@@ -32,6 +32,16 @@ final avatarPickerProvider = Provider<AvatarPicker>((ref) {
   return ImagePickerAvatarPicker(ImagePicker());
 });
 
+/// Uses the same gallery picker with a wider image budget and no metadata request.
+final coverPickerProvider = Provider<AvatarPicker>((ref) {
+  return ImagePickerAvatarPicker(
+    ImagePicker(),
+    maxWidth: 1600,
+    maxHeight: 1200,
+    requestFullMetadata: false,
+  );
+});
+
 /// Reusable provider for the profile associated with the current user.
 final currentProfileProvider = FutureProvider<UserProfile?>((ref) async {
   final id = await ref.watch(currentUserIdProvider.future);

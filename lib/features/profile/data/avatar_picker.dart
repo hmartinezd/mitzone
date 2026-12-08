@@ -16,16 +16,25 @@ abstract interface class AvatarPicker {
 
 /// Implementation of [AvatarPicker] using [ImagePicker].
 class ImagePickerAvatarPicker implements AvatarPicker {
-  ImagePickerAvatarPicker(this._picker);
+  ImagePickerAvatarPicker(
+    this._picker, {
+    this.maxWidth = 1000,
+    this.maxHeight = 1000,
+    this.requestFullMetadata = true,
+  });
 
   final ImagePicker _picker;
+  final double maxWidth;
+  final double maxHeight;
+  final bool requestFullMetadata;
 
   @override
   Future<PickedAvatar?> pickFromGallery() async {
     final XFile? image = await _picker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 1000,
-      maxHeight: 1000,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+      requestFullMetadata: requestFullMetadata,
       imageQuality: 85,
     );
 

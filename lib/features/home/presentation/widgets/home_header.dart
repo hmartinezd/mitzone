@@ -3,8 +3,13 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({required this.displayName, super.key});
+  const HomeHeader({
+    required this.displayName,
+    this.showGreeting = true,
+    super.key,
+  });
   final String? displayName;
+  final bool showGreeting;
   @override
   Widget build(BuildContext context) => Row(
     children: [
@@ -23,10 +28,11 @@ class HomeHeader extends StatelessWidget {
                 color: Theme.of(context).colorScheme.primary,
               ),
             ),
-            Text(
-              displayName == null ? 'Welcome back' : 'Hi, $displayName',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            if (showGreeting)
+              Text(
+                displayName == null ? 'Welcome back' : 'Hi, $displayName',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           ],
         ),
       ),

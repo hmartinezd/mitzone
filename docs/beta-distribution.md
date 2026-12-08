@@ -109,6 +109,94 @@ and [personal account requirements](https://support.google.com/googleplay/androi
 - The previous debug installation was preserved in emulator snapshot
   `mitzone-before-staging-20261206`.
 
+### 0.1.1 physical Android acceptance
+
+Use the local signed [Staging APK](../.artifacts/release-candidate/mitzone-staging-0.1.1-2.apk)
+with version name 0.1.1 and code 2. Use a clean phone for first launch.
+Check for an installed package before installing. If the package is already
+installed from Play, verify signing compatibility before changing the
+installation. Use a clean device if the certs differ, or obtain the owner's
+approval before removing a local installation and its data.
+
+On a fresh install, open Mitzone from the launcher. Check the icon, both
+splash screens, all three onboarding pages and sign-in/registration.
+After sign-in, check navigation and the accepted in-app icons. For the
+live Auth check, use an approved Staging mailbox and open the real links
+on the same phone. Keep the installation and its data in place between
+starting recovery and opening the link.
+
+Record two types of location evidence independently. Android's privacy
+dashboard and AppOps show device location access for the package. Home can
+request a location for Discovery at startup with granted permission. This
+is a separate path from explicit presence and the OS entry does not establish
+a presence write. If acceptance requires zero automatic location access,
+the previously observed Discovery startup behavior remains a failing check.
+
+For Active Presence, have an authorized Staging reviewer check only the
+controlled account's geolocation rows in `presence_evidence` with
+`consent_scope = 'foreground-explicit'`. Compare row identity,
+`observed_end` and `expires_at` before and after each step. Do not record
+identifiers or location in shared notes.
+
+1. Start a real on-device session with explicit consent. Leave the foreground
+   lease unexpired, force-stop and reopen the app. Before touching Resume,
+   watch for at least two 60-second refresh intervals. Pass if no new presence
+   row appears and the previous observation does not advance.
+2. Tap Resume. Pass if it refreshes the existing eligible lease without
+   extending its original expiry. If no matching lease exists, verify that
+   the UI requires Stop and fresh explicit activation.
+3. Tap Stop and verify that the active evidence is removed. Wait again, then
+   reopen the app and verify no presence row reappears or advances. Log any
+   separate Discovery location access independently.
+
+The signed AAB for the Play update is a later deliverable. Code 2 still
+requires Play Console availability confirmation.
+
+### 0.1.1 Staging validation status — 2026-12-07
+
+- The signed 0.1.1 (2) APK installed and cold-launched on the emulator. Its
+  original debug installation was preserved in snapshot
+  `mitzone-before-rc-staging-20261207`.
+- A read-only check of the current Staging Auth settings confirmed email
+  authentication and registration are enabled and email auto-confirmation
+  is disabled. The owner reported successful Android email confirmation and
+  password reset. Device and build attribution are pending because the
+  observed local emulator still showed onboarding. Verify delivery to a
+  non-team mailbox separately if the tested mailbox was a team address.
+- Foreground consent and lease checks still require physical-device
+  evidence. The observed Home Discovery read is recorded separately from
+  presence writes. Blocking, report submission and reviewer confirmation
+  require the controlled pair and designated reviewer.
+
+### Hector’s remote Play acceptance checklist
+
+Once the approved 0.1.1 pilot is available in **Mitzone Friends & Family**,
+update from Google Play using the opted-in account. Keep your existing app
+data. Record the phone model, Android version and the version shown by Play.
+
+- Check the launcher icon, then force-stop and reopen Mitzone to see both
+  splash screens. Confirm your existing account and onboarding completion
+  survive the update. The three onboarding pages are a separate clean-install
+  check already exercised on the emulator.
+- Check navigation and icons on Home, Explore, Nearby, Chat and Profile.
+  Note the screen and action for any visual defect.
+- With approved Staging test accounts, complete the real registration link
+  and password-reset link on this phone. Confirm both return to the expected
+  screen and that the new password signs in.
+- With a reviewer ready, explicitly activate presence at a real location.
+  Restart during the unexpired session and wait two minutes before tapping
+  Resume. Ask the reviewer to confirm the presence row did not change.
+  Tap Resume to refresh the same lease, then Stop and verify that the
+  active row disappears and stays absent after reopening. Log Discovery
+  location access separately from any change to the presence record.
+- With a second controlled account, file one labeled test report while its
+  profile is reachable. Have the reviewer confirm receipt and that ordinary
+  users cannot read it. Then block the account and verify access disappears
+  for both users, including from an already-open conversation.
+
+Send only pass/fail, redacted screenshots and the time of any failure. Keep
+email links, test credentials, report contents and location details private.
+
 ### Pre-invite physical Android validation
 
 Use a clean, USB-authorized physical Android device. Confirm the serial with
@@ -128,7 +216,7 @@ after the track is authorized and available.
 | --- | --- |
 | Email confirmation | Register an eligible controlled Staging address, open the real email on the same Android installation, and confirm that the configured callback opens Mitzone and allows sign-in. Record mail delivery and the observed route without recording the link. Verify a non-team address can receive mail before inviting external testers. |
 | Password recovery | Request recovery on the same installation, open the real email and confirm only a valid recovery link opens password reset. Set a new password, verify sign-in, and check expired/replayed links cannot reset the password. Preserve app data throughout so the PKCE verifier survives. |
-| No automatic presence location | Grant while-in-use permission during an explicit test, then restart during an active lease. Stay on the presence screen without tapping Resume. Check the Android privacy dashboard and reviewer-visible coarse Staging evidence across at least two expected refresh intervals. Expect zero new presence observations or refreshes. Keep discovery off during this check so its separate location path cannot confound the result. |
+| No automatic presence location | Grant while-in-use permission during an explicit test, then restart during an active lease. Stay on the presence screen without tapping Resume. Check the Android privacy dashboard and reviewer-visible coarse Staging evidence across at least two expected refresh intervals. Expect zero new presence writes or refreshes. Android AppOps can also reflect Discovery, so compare authorized Staging evidence to attribute presence behavior. |
 | Explicit Resume | Tap Resume and verify only an eligible foreground session refreshes. If process death discarded the in-memory lease, verify the app directs the tester to Stop and explicitly activate again, without silently starting a new lease. Check background and expiry behavior on a real phone. |
 | Stop | Tap Stop during active presence, verify confirmation and removal of the active server record, and observe no new refreshes after navigating away, returning, or restarting. Check an existing accepted chat remains usable. |
 | Block | Use two approved accounts with a real connection. Block B from A, then verify relationship/chat access fails for both, including stale actions. Unblocking must not restore the old relationship or chat. |

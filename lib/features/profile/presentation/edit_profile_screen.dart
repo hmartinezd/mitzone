@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,9 @@ import '../../../app/theme/app_spacing.dart';
 import '../data/profile_providers.dart';
 import '../domain/user_profile.dart';
 import '../domain/profile_validation.dart';
+import '../data/profile_image_encoder.dart';
+import '../data/staging_profile_media.dart';
+import '../data/supabase_profile_repository.dart';
 import 'widgets/profile_avatar.dart';
 import 'widgets/profile_tags_field.dart';
 
@@ -136,10 +141,12 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
 
     final storage = ref.read(avatarStorageProvider);
     final oldAvatarUri = widget.profile.avatarUri;
+    final remoteAvatar =
+        _newAvatarPath != null && ref.read(useStagingProfileMediaProvider);
     String? stagedAvatarUri;
 
     try {
-      if (_newAvatarPath != null) {
+      if (_newAvatarPath != null && !remoteAvatar) {
         stagedAvatarUri = await storage.saveAvatar(
           identityId: widget.profile.id,
           sourcePath: _newAvatarPath!,
@@ -165,7 +172,24 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
         connectionGoal: _connectionGoal,
       );
 
-      await ref.read(profileRepositoryProvider).saveProfile(updatedProfile);
+      final repository = ref.read(profileRepositoryProvider);
+      if (remoteAvatar && repository is SupabaseProfileRepository) {
+        final png = await encodeProfileImage(
+          File(_newAvatarPath!),
+          maxEdge: 640,
+        );
+        await repository.saveProfileWithAvatar(updatedProfile, png);
+        if (mounted) {
+          ref.invalidate(
+            stagingProfileMediaProvider((
+              owner: updatedProfile.id,
+              kind: ProfileMediaKind.avatar,
+            )),
+          );
+        }
+      } else {
+        await repository.saveProfile(updatedProfile);
+      }
     } catch (e) {
       if (stagedAvatarUri != null) {
         await _bestEffortDelete(stagedAvatarUri);
@@ -222,6 +246,7 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
               child: ProfileAvatar(
                 displayName: widget.profile.displayName,
                 avatarUri: _newAvatarPath ?? widget.profile.avatarUri,
+                ownerId: widget.profile.id,
                 radius: 36,
                 onEdit: _pickImage,
               ),

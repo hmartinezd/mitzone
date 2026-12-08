@@ -153,6 +153,7 @@ class _ProfileHeader extends StatelessWidget {
           ProfileAvatar(
             displayName: profile.displayName,
             avatarUri: profile.avatarUri,
+            ownerId: profile.id,
             radius: 32,
           ),
           const SizedBox(height: AppSpacing.md),

@@ -89,6 +89,7 @@ class OtherUserProfileScreen extends ConsumerWidget {
             child: ProfileAvatar(
               displayName: profile.displayName,
               avatarUri: profile.avatarUri,
+              ownerId: profile.id,
               radius: 50,
             ),
           ),

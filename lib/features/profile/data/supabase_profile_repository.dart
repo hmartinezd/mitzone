@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -95,6 +96,14 @@ class SupabaseProfileRepository
         displayName: displayName,
         avatarUri: avatarUri,
       ),
+    );
+  }
+
+  Future<void> saveProfileWithAvatar(UserProfile profile, Uint8List png) async {
+    _requireOwner(profile.id);
+    await client.rpc<void>(
+      'save_my_profile_with_avatar',
+      params: {'p_profile': _row(profile), 'p_png': base64Encode(png)},
     );
   }
 

@@ -7,6 +7,8 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../core/identity/identity_providers.dart';
 import '../../../core/auth/auth_providers.dart';
+import '../../../core/config/app_environment.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/identity/current_user_provider.dart';
 import '../../chat/data/chat_providers.dart';
 import '../../connections/data/connection_providers.dart';
@@ -90,10 +92,12 @@ class HomeScreen extends ConsumerWidget {
     final catalog = ref.watch(eventCatalogProvider);
     final interests = ref.watch(homeDiscoveryInterestsProvider);
     final production = ref.watch(productionModeProvider);
-    // Device-only feature preview. Configured builds retain the RC Home.
-    final previewHeader =
-        !production &&
-        const bool.fromEnvironment('HOME_PROFILE_HEADER_PREVIEW');
+    final environment = ref.watch(appConfigProvider).env;
+    final personalizedHeader =
+        environment == AppEnvironment.staging ||
+        environment == AppEnvironment.development ||
+        (environment == AppEnvironment.local &&
+            const bool.fromEnvironment('HOME_PROFILE_HEADER_PREVIEW'));
     final identity = production
         ? null
         : ref.watch(mockIdentityRepositoryProvider);
@@ -188,7 +192,7 @@ class HomeScreen extends ConsumerWidget {
                     ],
                   );
                 }
-                if (previewHeader) {
+                if (personalizedHeader) {
                   return Column(
                     children: [
                       const HomeHeader(displayName: null, showGreeting: false),
@@ -215,7 +219,7 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xxl),
             if (TickerMode.valuesOf(context).enabled)
-              ForegroundPresenceCard(emphasized: previewHeader),
+              ForegroundPresenceCard(emphasized: personalizedHeader),
             const SizedBox(height: AppSpacing.lg),
             if (actionable) ...[social, const SizedBox(height: AppSpacing.lg)],
             const SharedMomentsHero(),

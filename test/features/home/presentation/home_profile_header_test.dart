@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mitzone/app/theme/app_theme.dart';
+import 'package:mitzone/core/identity/current_user_provider.dart';
 import 'package:mitzone/features/home/presentation/widgets/home_profile_header.dart';
 import 'package:mitzone/features/profile/data/local_cover_storage.dart';
+import 'package:mitzone/features/profile/data/staging_profile_media.dart';
 import 'package:mitzone/features/profile/domain/user_profile.dart';
 import 'package:mitzone/features/profile/presentation/widgets/profile_avatar.dart';
 
@@ -25,6 +29,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            useStagingProfileMediaProvider.overrideWithValue(false),
             localCoverProvider(profile.id).overrideWith((_) async => null),
           ],
           child: MaterialApp(
@@ -66,4 +71,48 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('Staging exposes a saved cover position with accessible controls', (
+    tester,
+  ) async {
+    const profile = UserProfile(id: 'owner', displayName: 'Taylor Rivera');
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGMwT2q5st4cAAlcAthBBiX6AAAAAElFTkSuQmCC',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          useStagingProfileMediaProvider.overrideWithValue(true),
+          currentUserIdProvider.overrideWithValue(const AsyncData('owner')),
+          stagingProfileMediaProvider((
+            owner: 'owner',
+            kind: ProfileMediaKind.cover,
+          )).overrideWithValue(
+            AsyncData(ProfileMedia(png, const Alignment(0.5, -0.25))),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: HomeProfileHeader(profile: profile),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit cover photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private to your account.'), findsOneWidget);
+    await tester.tap(find.text('Reposition cover photo'));
+    await tester.pumpAndSettle();
+    final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+    expect(sliders.map((slider) => slider.value), [0.5, -0.25]);
+    expect(find.text('Horizontal position'), findsOneWidget);
+    expect(find.text('Vertical position'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

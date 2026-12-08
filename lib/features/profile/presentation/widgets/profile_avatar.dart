@@ -1,5 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/staging_profile_media.dart';
 
 /// A reusable avatar widget for Mitzone profiles.
 ///
@@ -9,6 +12,7 @@ class ProfileAvatar extends StatelessWidget {
     required this.displayName,
     super.key,
     this.avatarUri,
+    this.ownerId,
     this.radius = 50,
     this.onEdit,
     this.editIcon = Icons.photo_library_outlined,
@@ -19,6 +23,7 @@ class ProfileAvatar extends StatelessWidget {
 
   /// The local or remote URI for the avatar image.
   final String? avatarUri;
+  final String? ownerId;
 
   /// The radius of the avatar.
   final double radius;
@@ -31,7 +36,25 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    if (avatarUri == 'mitzone:avatar' && ownerId != null) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final media = ref
+              .watch(
+                stagingProfileMediaProvider((
+                  owner: ownerId!,
+                  kind: ProfileMediaKind.avatar,
+                )),
+              )
+              .asData
+              ?.value;
+          return _buildAvatar(
+            context,
+            media == null ? null : MemoryImage(media.bytes),
+          );
+        },
+      );
+    }
 
     ImageProvider? imageProvider;
     if (avatarUri != null && avatarUri!.isNotEmpty) {
@@ -41,6 +64,11 @@ class ProfileAvatar extends StatelessWidget {
       }
     }
 
+    return _buildAvatar(context, imageProvider);
+  }
+
+  Widget _buildAvatar(BuildContext context, ImageProvider? imageProvider) {
+    final theme = Theme.of(context);
     final avatar = Semantics(
       label: 'Profile photo for $displayName',
       child: CircleAvatar(

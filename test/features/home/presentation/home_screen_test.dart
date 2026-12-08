@@ -30,6 +30,8 @@ import 'package:mitzone/features/home/presentation/widgets/discovery_section.dar
 import 'package:mitzone/features/events/presentation/event_details_screen.dart';
 import 'package:mitzone/app/theme/app_theme.dart';
 import 'package:mitzone/features/home/presentation/home_screen.dart';
+import 'package:mitzone/features/home/presentation/widgets/home_profile_header.dart';
+import 'package:mitzone/features/profile/data/local_cover_storage.dart';
 import 'package:mitzone/features/discovery/data/discovery_providers.dart';
 import 'package:mitzone/features/discovery/domain/discovery_item.dart';
 import 'package:mitzone/features/discovery/domain/discovery_repository.dart';
@@ -62,6 +64,7 @@ void main() {
     double textScale = 1,
     bool darkTheme = false,
     bool production = false,
+    AppEnvironment environment = AppEnvironment.local,
     List<UserProfile>? participants,
     List<Event>? catalogEvents,
   }) {
@@ -77,8 +80,23 @@ void main() {
             RuntimeEventCatalog()..replace(catalogEvents),
           ),
         appConfigProvider.overrideWithValue(
-          AppConfig.validated(env: AppEnvironment.local),
+          AppConfig.validated(
+            env: environment,
+            supabaseUrl: environment == AppEnvironment.local
+                ? null
+                : 'https://example.org',
+            supabasePublishableKey: environment == AppEnvironment.local
+                ? null
+                : 'fixture-key',
+          ),
         ),
+        if (environment != AppEnvironment.local) ...[
+          authRepositoryProvider.overrideWithValue(null),
+          if (profileState.value case final profile?)
+            localCoverProvider(
+              profile.id,
+            ).overrideWithValue(const AsyncData(null)),
+        ],
         localStorageProvider.overrideWithValue(_MemoryStorage()),
         if (production) ...[
           productionModeProvider.overrideWithValue(true),
@@ -144,6 +162,35 @@ void main() {
       matching: find.text(text),
     );
   }
+
+  testWidgets(
+    'Dev and Staging render the personalized header while production keeps its existing Home',
+    (tester) async {
+      const profile = UserProfile(id: 'real-user', displayName: 'Test User');
+      for (final environment in [
+        AppEnvironment.development,
+        AppEnvironment.staging,
+        AppEnvironment.production,
+      ]) {
+        await tester.pumpWidget(
+          createHomeScreen(
+            profileState: const AsyncData(profile),
+            environment: environment,
+            production: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(HomeProfileHeader),
+          environment == AppEnvironment.production
+              ? findsNothing
+              : findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
 
   group('Adaptive Home', () {
     testWidgets('request and presence controls precede discovery', (

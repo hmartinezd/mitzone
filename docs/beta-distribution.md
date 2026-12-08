@@ -168,6 +168,36 @@ requires Play Console availability confirmation.
   presence writes. Blocking, report submission and reviewer confirmation
   require the controlled pair and designated reviewer.
 
+### Personalized Home, Staging candidate — 2026-12-08
+
+The [signed Staging APK with profile media](../.artifacts/release-candidate/mitzone-staging-0.1.1-2-profile-media.apk)
+is version 0.1.1 (2). The previously signed APK and submitted AAB were
+preserved. Staging alone received migration `0033_private_profile_media.sql`.
+Images are kept in private database rows, with owner-scoped cover access,
+existing public-profile eligibility for peer avatars, and account-deletion
+cascade. The database accepts only bounded, pixel-only PNG payloads.
+
+The signed Staging APK showed the approved Home header and Presence controls
+directly beneath it. A test cover uploaded, saved a non-default position,
+and reloaded after a cold restart. It also loaded on emulator-5558 after
+a separate sign-in to the same account. Removing the test image restored
+the default. The rollback-only backend checks exercised
+metadata rejection, cover ownership and removal, avatar visibility before
+and after a block, account deletion, and report submission and reviewer
+access. These checks used synthetic fixtures and left no test accounts or
+reports behind.
+
+The signed-in account on emulator-5556 matches the single enrolled Staging
+reviewer. The owner confirmed that the private review portal opened using
+that account. Staging currently has zero active connections and zero recent
+unblocked encounters, so live block/report acceptance needs a legitimate
+eligible pair. A deliberate activation interrupted the first emulator idle
+observation. The app confirmed Stop. The first server read still showed one
+row, and a subsequent read showed zero. A separate cold restart started with
+zero explicit rows and still showed zero after 130 seconds. Active-lease
+restart, explicit Resume and Stop timing on a real phone remain open. Play Console availability for code 2 has not
+been confirmed.
+
 ### Hector’s remote Play acceptance checklist
 
 Once the approved 0.1.1 pilot is available in **Mitzone Friends & Family**,

@@ -1,12 +1,20 @@
 # Mitzone
 
-“The best connections begin in the real world.”
+**Mitzone** is a mobile product prototype exploring how people can reconnect after sharing a real-world event or experience.
 
-Mitzone transforms real-world encounters into meaningful digital connections, helping people reconnect after sharing the same place, event, and moment.
+**Project focus:** Cross-platform mobile engineering with Flutter/Dart, Material 3, Riverpod, navigation, authentication, and Supabase integration.
+
+**Implemented foundations:** Onboarding, account/session handling, profile management, event discovery integration, and local/demo flows for encounters and conversations.
+
+**Status:** Active development. Several social features use local demo data and are **not** presented as production-ready or verified real-world encounters.
+
+**My role:** Product and architecture decisions, implementation coordination, testing, and release preparation.
+
+The remainder of this README contains detailed engineering notes, development setup, and historical milestones.
 
 ## Canonical development workspace
 
-Use `/Users/josema/Projects/mitzone` on `main` for ongoing development.
+The `main` branch is the current development baseline.
 The recovered beta source and its Git history were integrated here on
 2026-11-14. The separate `mitzone-recovered` folder is retained as recovery
 history/backup, not a second active development workspace.

@@ -14,6 +14,7 @@ class SupabaseNotificationRepository implements NotificationRepository {
     entityId: row['entity_id'] as String? ?? '',
     destination: row['destination'] as String? ?? '',
     read: row['read_at'] != null,
+    foregroundClaimed: row['foreground_claimed_at'] != null,
     actorUserId: row['actor_user_id'] as String?,
   );
   String _requireOwner(String requested) {
@@ -41,6 +42,12 @@ class SupabaseNotificationRepository implements NotificationRepository {
         .select()
         .eq('recipient_user_id', id)
         .order('created_at', ascending: false);
+    return [for (final row in rows) _map(row)];
+  }
+
+  Future<List<LocalNotification>> getUnreadNearby(String userId) async {
+    _requireOwner(userId);
+    final rows = await client.rpc('get_unread_nearby_notifications').select();
     return [for (final row in rows) _map(row)];
   }
 

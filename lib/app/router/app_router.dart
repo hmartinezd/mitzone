@@ -15,6 +15,7 @@ import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/event_details_screen.dart';
 import '../../features/explore/presentation/explore_screen.dart';
 import '../../features/nearby/presentation/nearby_screen.dart';
+import '../../features/nearby/data/add_friends_repository.dart';
 import '../../features/groups/presentation/groups_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/chat/presentation/conversation_screen.dart';
@@ -173,7 +174,12 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: AppRoutes.nearby,
-                builder: (context, state) => const NearbyScreen(),
+                builder: (context, state) => NearbyScreen(
+                  section: state.uri.queryParameters['section'],
+                  token: parseProfileLink(
+                    Uri.tryParse(state.uri.queryParameters['profile'] ?? ''),
+                  ),
+                ),
                 routes: [
                   GoRoute(
                     path: 'connections',

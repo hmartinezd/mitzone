@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { isAuthorizedWebhook } from './webhook_auth.ts';
+import { pushPayload } from './payload.ts';
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 let cached: { token: string; until: number } | undefined;
@@ -19,27 +20,88 @@ async function getAccessToken(): Promise<string> {
   cached={token:result.access_token,until:Date.now()+Number(result.expires_in??3600)*1000}; return cached.token;
 }
 
-// Invoked by a Supabase Database Webhook for INSERT on public.notifications.
-// The webhook must send only { record: { id } }; recipient/message data is resolved here.
+// Webhook records are untrusted hints. Only the row ID is used.
 Deno.serve(async (req) => {
-  if (!isAuthorizedWebhook(req, Deno.env.get('PUSH_WEBHOOK_SECRET'))) return new Response('unauthorized', { status: 401 });
-  const body = await req.json();
-  if (body?.type !== 'INSERT' || body?.table !== 'notifications' || body?.schema !== 'public') return new Response('ignored', { status: 202 });
+  if (!isAuthorizedWebhook(req, Deno.env.get('PUSH_WEBHOOK_SECRET'))) {
+    return new Response('unauthorized', { status: 401 });
+  }
+  const body = await req.json().catch(() => null);
+  const source = body?.table;
+  if (body?.type !== 'INSERT' || body?.schema !== 'public' ||
+      !['notifications', 'encounter_alerts'].includes(source)) {
+    return new Response('ignored', { status: 202 });
+  }
   const id = body?.record?.id;
-  if (!id) return new Response('missing notification id', { status: 400 });
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    return new Response('invalid notification ID', { status: 400 });
+  }
+
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: n } = await admin.from('notifications').select('id,recipient_user_id,actor_user_id,type,entity_id').eq('id', id).single();
-  if (!n || !n.recipient_user_id || !['connectionRequest','connectionAccepted','newMessage'].includes(n.type)) return new Response('ignored', { status: 202 });
-  if (n.actor_user_id) { const { data: blocked } = await admin.from('blocks').select('id').or(`and(blocker_user_id.eq.${n.actor_user_id},blocked_user_id.eq.${n.recipient_user_id}),and(blocker_user_id.eq.${n.recipient_user_id},blocked_user_id.eq.${n.actor_user_id})`).limit(1); if (blocked?.length) return new Response('ignored',{status:202}); }
-  const { data: tokens } = await admin.from('device_tokens').select('id,token').eq('user_id', n.recipient_user_id);
-  const title = 'Mitzone';
-  const bodyText = n.type === 'connectionRequest' ? 'Someone wants to connect with you.' : n.type === 'connectionAccepted' ? 'Your connection request was accepted.' : 'You have a new message.';
+  let recipient: string;
+  let type: string;
+  let entityId = '';
+  if (source === 'notifications') {
+    const { data: notification, error } = await admin.from('notifications')
+      .select('recipient_user_id,actor_user_id,type,entity_id').eq('id', id).maybeSingle();
+    if (error) return new Response('notification lookup failed', { status: 503 });
+    if (!notification || !['connectionRequest', 'connectionAccepted', 'newMessage'].includes(notification.type)) {
+      return new Response('ignored', { status: 202 });
+    }
+    ({ recipient_user_id: recipient, type, entity_id: entityId } = notification);
+    if (type !== 'connectionRequest' && notification.actor_user_id) {
+      const actor = notification.actor_user_id;
+      const { data: blocked, error: blockError } = await admin.from('blocks').select('id')
+        .or(`and(blocker_user_id.eq.${actor},blocked_user_id.eq.${recipient}),and(blocker_user_id.eq.${recipient},blocked_user_id.eq.${actor})`)
+        .limit(1);
+      if (blockError) return new Response('authorization check unavailable', { status: 503 });
+      if (blocked?.length) return new Response('ignored', { status: 202 });
+    }
+  } else {
+    recipient = '';
+    type = 'encounter';
+  }
+
   const projectId = Deno.env.get('FCM_PROJECT_ID');
   if (!projectId) return new Response('FCM not configured', { status: 503 });
-  let accessToken: string; try { accessToken = await getAccessToken(); } catch (error) { console.error(error instanceof Error ? error.message : 'FCM authentication failed'); return new Response('FCM not configured',{status:503}); }
-  for (const t of tokens ?? []) {
-    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { token: t.token, notification: { title, body: bodyText }, data: { type: n.type, entityId: n.entity_id ?? '' } } }) });
-    if (response.status === 404 || response.status === 410 || (response.status === 400 && (await response.clone().text()).includes('UNREGISTERED'))) await admin.from('device_tokens').delete().eq('id', t.id);
+  let accessToken: string;
+  try {
+    accessToken = await getAccessToken();
+  } catch {
+    return new Response('FCM authentication unavailable', { status: 503 });
   }
-  return new Response('ok');
+
+  const nearby = type === 'connectionRequest' || type === 'encounter';
+  if (nearby) {
+    const { data: claim, error } = await admin.rpc('claim_nearby_push', {
+      p_source: source,
+      p_id: id,
+    }).maybeSingle<{ recipient_user_id: string; type: string }>();
+    if (error) return new Response('push claim unavailable', { status: 503 });
+    if (!claim) return new Response('ignored', { status: 202 });
+    recipient = claim.recipient_user_id;
+    type = claim.type;
+  }
+  const { data: tokens, error: tokenError } = await admin.from('device_tokens')
+    .select('id,token').eq('user_id', recipient);
+  if (tokenError) return new Response('device lookup failed', { status: 503 });
+
+  let failures = 0;
+  for (const token of tokens ?? []) {
+    try {
+      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(pushPayload(token.token, id, type, entityId ?? '')),
+      });
+      if (response.status === 404 || response.status === 410 ||
+          (response.status === 400 && (await response.text()).includes('UNREGISTERED'))) {
+        await admin.from('device_tokens').delete().eq('id', token.id);
+      } else if (!response.ok) {
+        failures++;
+      }
+    } catch {
+      failures++;
+    }
+  }
+  return new Response(failures ? 'delivery incomplete' : 'ok', { status: failures ? 503 : 200 });
 });

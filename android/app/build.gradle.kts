@@ -1,9 +1,30 @@
+import java.util.Base64
 import java.util.Properties
+
+buildscript {
+    if (file("google-services.json").isFile) {
+        repositories { google() }
+        dependencies { classpath("com.google.gms:google-services:4.4.4") }
+    }
+}
 
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Keep the local Firebase configuration out of Dev and production builds.
+val stagingFirebase = (findProperty("dart-defines") as String?)
+    .orEmpty()
+    .split(',')
+    .any { encoded ->
+        runCatching {
+            String(Base64.getDecoder().decode(encoded), Charsets.UTF_8) == "APP_ENV=staging"
+        }.getOrDefault(false)
+    }
+if (stagingFirebase && file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val releaseSigningFile = rootProject.file("key.properties")

@@ -13,6 +13,7 @@ import '../../encounters/domain/profile_affinity.dart';
 import '../../profile/domain/user_profile.dart';
 import 'widgets/profile_avatar.dart';
 import '../../blocking/data/block_providers.dart';
+import '../../blocking/presentation/block_user_action.dart';
 import '../../../core/identity/current_user_provider.dart';
 import '../../reporting/data/report_providers.dart';
 import '../../reporting/domain/report.dart';
@@ -137,7 +138,10 @@ class OtherUserProfileScreen extends ConsumerWidget {
             data: (state) =>
                 _Action(state: state, encounter: encounter, profile: profile),
           ),
-          _BlockAction(userId: profile.id),
+          BlockUserAction(
+            userId: profile.id,
+            onBlocked: () => Navigator.of(context).pop(),
+          ),
           _ReportAction(userId: profile.id),
         ],
       ),
@@ -270,66 +274,6 @@ class _ReportActionState extends ConsumerState<_ReportAction> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('This report could not be submitted.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-}
-
-class _BlockAction extends ConsumerStatefulWidget {
-  const _BlockAction({required this.userId});
-  final String userId;
-  @override
-  ConsumerState<_BlockAction> createState() => _BlockActionState();
-}
-
-class _BlockActionState extends ConsumerState<_BlockAction> {
-  bool busy = false;
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: busy ? null : _block,
-    child: const Text('Block user'),
-  );
-  Future<void> _block() async {
-    final ok =
-        await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: const Text('Block user?'),
-            content: const Text(
-              'Blocking prevents future interaction with this person.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('Block'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok || !mounted) return;
-    setState(() => busy = true);
-    try {
-      final blockerUserId = await ref.read(currentUserIdProvider.future);
-      await ref
-          .read(blockRepositoryProvider)
-          .block(blockerUserId: blockerUserId, blockedUserId: widget.userId);
-      ref.invalidate(blockedUsersProvider);
-      ref.invalidate(encountersForCurrentUserProvider);
-      ref.invalidate(connectionsProvider);
-      ref.invalidate(relationshipProvider);
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('This user could not be blocked.')),
         );
       }
     } finally {

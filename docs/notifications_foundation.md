@@ -2,7 +2,7 @@
 
 Notifications are backend-neutral records owned by exactly one authenticated recipient. The supported types are the existing connection request, connection accepted, and new message activity. Records contain only identifiers, type, destination, timestamps, and read state; they do not contain presence evidence, personality traits, or authentication data.
 
-Demo uses the existing local repository. Production uses Supabase, where clients can read and update only their own rows. Inserts are deliberately unavailable to normal clients: future secured social operations are the creation authority. Push delivery is out of scope.
+Demo uses the existing local repository. Production uses Supabase, where clients can read and update only their own rows. Inserts are deliberately unavailable to normal clients: future secured social operations are the creation authority. Push delivery uses the opt-in, owner-scoped device-token registry.
 
 Read state is stored in `read_at`, so unread counts survive restart, sign-in, and multiple devices. Opening a notification must still re-check the destination's current authorization and safety; a stale or blocked resource is handled as unavailable.
 
@@ -50,3 +50,28 @@ Manual activation (after committing):
    legitimate notification-producing social action and inspect only function
    status/log metadata. Do not log secrets, tokens, or notification bodies.
    Confirm the notification row exists even if push delivery fails.
+
+## Nearby background push
+
+Migration 0037 adds service-role-only claims for eligible encounter alerts and
+pending, unblocked requests. The dispatcher claims each row once before fan-out
+to registered devices. Nearby payloads carry generic text and a routing type.
+Each platform also receives a stable collapse identifier for the notification.
+Read state and foreground alert claims stay independent of push delivery. A
+claim is final even if delivery fails after FCM authentication. The Nearby
+badge and foreground feed still reflect the authoritative unread state.
+
+Staging activation requires Firebase app configuration for the Android and iOS
+beta builds, the FCM credentials and webhook secret listed above, and APNs
+credentials and the Push Notifications capability for iOS. Apply migration
+0037 before updating the dispatcher. Configure an INSERT webhook for
+`public.encounter_alerts` alongside the existing `public.notifications` hook.
+Verify opt-out and permission revocation, foreground handling, and warm and
+cold notification taps on each configured platform.
+
+For Android Staging, use the approved Firebase project's Android registration
+for `com.venkoi.mitzone`. Save its client configuration at
+`android/app/google-services.json` locally. The Android build applies the
+Google Services plugin only when this file exists and the Dart defines select
+`APP_ENV=staging`. Use the same Firebase project for the Staging Edge Function
+credentials. Keep service-account JSON out of the app build and repository.

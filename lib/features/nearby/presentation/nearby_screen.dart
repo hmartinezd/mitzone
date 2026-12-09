@@ -7,62 +7,139 @@ import '../../../core/identity/current_user_provider.dart';
 import '../../../shared/widgets/mitzone_card.dart';
 import '../../../shared/widgets/mitzone_empty_state.dart';
 import '../../chat/data/chat_providers.dart';
+import '../../blocking/presentation/block_user_action.dart';
 import '../../connections/data/connection_providers.dart';
 import '../../connections/domain/connection.dart';
+import '../../connections/domain/connection_request.dart';
+import '../../encounters/data/encounter_providers.dart';
+import 'add_friends_panel.dart';
 import '../../encounters/data/encounter_resolvers.dart';
 import '../../matches/presentation/matches_screen.dart';
 import '../../navigation/presentation/feature_destination_header.dart';
 import '../../profile/presentation/widgets/profile_avatar.dart';
 
-class NearbyScreen extends StatefulWidget {
-  const NearbyScreen({this.showConnections = false, super.key});
+class NearbyScreen extends StatelessWidget {
+  const NearbyScreen({
+    this.showConnections = false,
+    this.section,
+    this.token,
+    super.key,
+  });
+
   final bool showConnections;
+  final String? section;
+  final String? token;
+
   @override
-  State<NearbyScreen> createState() => _NearbyScreenState();
+  Widget build(BuildContext context) {
+    final selected = showConnections ? 'connections' : section ?? 'moments';
+    final sections = {
+      'moments': 'Shared moments',
+      'requests': 'Requests',
+      'connections': 'Connections',
+      'friends': 'Add Friends',
+    };
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          const FeatureDestinationHeader(
+            title: 'Nearby',
+            subtitle:
+                'Shared experiences, requests and people you chose to connect with.',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in sections.entries)
+                  ChoiceChip(
+                    label: Text(entry.value),
+                    selected: selected == entry.key,
+                    onSelected: (_) =>
+                        context.go('${AppRoutes.nearby}?section=${entry.key}'),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: switch (selected) {
+              'connections' => _ConnectionsPanel(
+                onViewSharedMoments: () => context.go(AppRoutes.nearby),
+              ),
+              'requests' => const _IncomingRequestsPanel(),
+              'friends' => AddFriendsPanel(key: ValueKey(token), token: token),
+              _ => const MatchesScreen(showRequests: false),
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _NearbyScreenState extends State<NearbyScreen> {
-  late bool connections = widget.showConnections;
+class _IncomingRequestsPanel extends ConsumerWidget {
+  const _IncomingRequestsPanel();
+
   @override
-  Widget build(BuildContext context) => SafeArea(
-    bottom: false,
-    child: Column(
-      children: [
-        const FeatureDestinationHeader(
-          title: 'Nearby',
-          subtitle:
-              'Shared experiences, requests and people you chose to connect with.',
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('Shared moments'),
-                selected: !connections,
-                onSelected: (_) => setState(() => connections = false),
-              ),
-              ChoiceChip(
-                label: const Text('Connections'),
-                selected: connections,
-                onSelected: (_) => setState(() => connections = true),
-              ),
-            ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final encounters = ref.watch(encountersForCurrentUserProvider);
+    return ref
+        .watch(incomingConnectionRequestsProvider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: TextButton(
+              onPressed: () =>
+                  ref.invalidate(incomingConnectionRequestsProvider),
+              child: const Text('Requests could not be loaded. Retry'),
+            ),
           ),
-        ),
-        Expanded(
-          child: connections
-              ? _ConnectionsPanel(
-                  onViewSharedMoments: () =>
-                      setState(() => connections = false),
+          data: (requests) {
+            final moments = encounters.value ?? [];
+            final items = requests
+                .where(
+                  (request) =>
+                      request.status == ConnectionRequestStatus.pending &&
+                      (request.isDirect ||
+                          moments.any(
+                            (moment) => moment.id == request.encounterId,
+                          )),
                 )
-              : const MatchesScreen(),
-        ),
-      ],
-    ),
-  );
+                .toList();
+            if (items.isEmpty &&
+                (encounters.isLoading || encounters.hasError)) {
+              return Center(
+                child: encounters.hasError
+                    ? TextButton(
+                        onPressed: () =>
+                            ref.invalidate(encountersForCurrentUserProvider),
+                        child: const Text(
+                          'Requests could not be loaded. Retry',
+                        ),
+                      )
+                    : const CircularProgressIndicator(),
+              );
+            }
+            if (items.isEmpty) {
+              return const MitzoneEmptyState(
+                title: 'No incoming requests',
+                message:
+                    'New requests will appear here for you to accept or decline.',
+                icon: Icons.person_add_alt_1_outlined,
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                ConnectionRequestsSection(requests: items, encounters: moments),
+              ],
+            );
+          },
+        );
+  }
 }
 
 class _ConnectionsPanel extends ConsumerWidget {
@@ -195,6 +272,8 @@ class _ConnectionCardState extends ConsumerState<_ConnectionCard> {
                 Text(
                   profile.hasError
                       ? 'Profile details are unavailable.'
+                      : widget.connection.isDirect
+                      ? 'Direct connection'
                       : 'You both chose to connect.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
@@ -204,6 +283,8 @@ class _ConnectionCardState extends ConsumerState<_ConnectionCard> {
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: Text(opening ? 'Opening…' : 'Message'),
                 ),
+                if (widget.connection.isDirect)
+                  BlockUserAction(userId: otherId),
               ],
             ),
           );

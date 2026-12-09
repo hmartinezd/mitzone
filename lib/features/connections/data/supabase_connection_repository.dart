@@ -18,7 +18,7 @@ class SupabaseConnectionRepository implements ConnectionRepository {
     id: r['id'] as String,
     senderUserId: r['sender_user_id'] as String,
     recipientUserId: r['recipient_user_id'] as String,
-    encounterId: r['encounter_id'] as String,
+    encounterId: r['encounter_id'] as String?,
     createdAt: DateTime.parse(r['created_at'] as String),
     status: ConnectionRequestStatus.values.byName(r['status'] as String),
     contextId: r['context_id'] as String?,
@@ -27,7 +27,7 @@ class SupabaseConnectionRepository implements ConnectionRepository {
     id: r['id'] as String,
     userAId: r['user_a_id'] as String,
     userBId: r['user_b_id'] as String,
-    encounterId: r['encounter_id'] as String,
+    encounterId: r['encounter_id'] as String?,
     connectedAt: DateTime.parse(r['connected_at'] as String),
     contextId: r['context_id'] as String?,
   );
@@ -97,35 +97,54 @@ class SupabaseConnectionRepository implements ConnectionRepository {
   }
 
   @override
-  Future<List<ConnectionRequest>> getIncomingRequests(String userId) async {
-    final me = _user(userId);
-    final rows = await client
-        .from('connection_requests')
-        .select()
-        .eq('recipient_user_id', me)
-        .order('created_at', ascending: false);
-    return [for (final r in rows) _request(r)];
-  }
+  Future<List<ConnectionRequest>> getIncomingRequests(String userId) =>
+      _listRequests(userId, incoming: true);
 
   @override
-  Future<List<ConnectionRequest>> getOutgoingRequests(String userId) async {
+  Future<List<ConnectionRequest>> getOutgoingRequests(String userId) =>
+      _listRequests(userId, incoming: false);
+
+  Future<List<ConnectionRequest>> _listRequests(
+    String userId, {
+    required bool incoming,
+  }) async {
     final me = _user(userId);
-    final rows = await client
-        .from('connection_requests')
-        .select()
-        .eq('sender_user_id', me)
-        .order('created_at', ascending: false);
-    return [for (final r in rows) _request(r)];
+    final rows = await _listWithLegacyFallback(
+      () => client
+          .rpc('list_connection_requests', params: {'p_incoming': incoming})
+          .select(),
+      () => client
+          .from('connection_requests')
+          .select()
+          .eq(incoming ? 'recipient_user_id' : 'sender_user_id', me)
+          .order('created_at', ascending: false),
+    );
+    return [for (final row in rows) _request(row)];
   }
 
   @override
   Future<List<Connection>> getConnections(String userId) async {
     final me = _user(userId);
-    final rows = await client
-        .from('connections')
-        .select()
-        .or('user_a_id.eq.$me,user_b_id.eq.$me');
-    return [for (final r in rows) _connection(r)];
+    final rows = await _listWithLegacyFallback(
+      () => client.rpc('list_connections').select(),
+      () => client
+          .from('connections')
+          .select()
+          .or('user_a_id.eq.$me,user_b_id.eq.$me'),
+    );
+    return [for (final row in rows) _connection(row)];
+  }
+
+  Future<List<Map<String, dynamic>>> _listWithLegacyFallback(
+    Future<List<Map<String, dynamic>>> Function() fetch,
+    Future<List<Map<String, dynamic>>> Function() legacy,
+  ) async {
+    try {
+      return await fetch();
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      return legacy();
+    }
   }
 
   @override

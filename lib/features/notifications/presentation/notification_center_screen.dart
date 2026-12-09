@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../app/router/app_routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/identity/current_user_provider.dart';
@@ -165,7 +166,14 @@ class _NotificationCenterScreenState
           'Opened notification, but could not mark it as read. Try again later.',
         );
       }
-      if (mounted) context.push(n.destination);
+      if (mounted) {
+        context.push(
+          n.type == LocalNotificationType.connectionRequest &&
+                  n.destination == AppRoutes.matches
+              ? '${AppRoutes.nearby}?section=requests'
+              : n.destination,
+        );
+      }
     } finally {
       if (mounted) setState(() => _opening.remove(n.id));
     }
@@ -190,5 +198,6 @@ class _NotificationCenterScreenState
     LocalNotificationType.connectionRequest => 'New connection request',
     LocalNotificationType.connectionAccepted => 'Connection accepted',
     LocalNotificationType.newMessage => 'New message',
+    LocalNotificationType.encounter => 'A new shared moment!',
   };
 }

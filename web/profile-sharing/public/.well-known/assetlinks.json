@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.venkoi.mitzone",
+      "sha256_cert_fingerprints": [
+        "17:01:57:DF:13:E5:CA:9F:13:01:15:D0:5F:A1:24:6C:38:74:1C:62:4A:E4:7D:F8:31:95:08:18:6C:96:90:C9"
+      ]
+    }
+  }
+]

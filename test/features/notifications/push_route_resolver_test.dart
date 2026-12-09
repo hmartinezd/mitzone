@@ -6,8 +6,9 @@ void main() {
   test('maps supported notification types', () {
     expect(
       PushRouteResolver.resolve({'type': 'connection_request'}),
-      AppRoutes.matches,
+      '${AppRoutes.nearby}?section=requests',
     );
+    expect(PushRouteResolver.resolve({'type': 'encounter'}), AppRoutes.nearby);
     expect(
       PushRouteResolver.resolve({'type': 'connection_accepted'}),
       AppRoutes.matches,

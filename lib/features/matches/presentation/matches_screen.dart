@@ -7,6 +7,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../shared/widgets/mitzone_empty_state.dart';
 import '../../../shared/widgets/mitzone_page_body.dart';
 import '../../chat/data/chat_providers.dart';
+import '../../blocking/presentation/block_user_action.dart';
 import '../../connections/data/connection_providers.dart';
 import '../../connections/domain/connection_request.dart';
 import '../../connections/domain/connection_repository.dart';
@@ -14,13 +15,17 @@ import '../../encounters/data/encounter_providers.dart';
 import '../../encounters/data/encounter_resolvers.dart';
 import '../../encounters/domain/encounter.dart';
 import '../../encounters/domain/profile_affinity.dart';
+import '../../nearby/data/add_friends_repository.dart';
 
 class MatchesScreen extends ConsumerWidget {
-  const MatchesScreen({super.key});
+  const MatchesScreen({this.showRequests = true, super.key});
+  final bool showRequests;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final encounters = ref.watch(encountersForCurrentUserProvider);
-    final incoming = ref.watch(incomingConnectionRequestsProvider);
+    final incoming = showRequests
+        ? ref.watch(incomingConnectionRequestsProvider)
+        : const AsyncData(<ConnectionRequest>[]);
     return MitzonePageBody(
       title: 'People you crossed paths with',
       child: encounters.when(
@@ -56,7 +61,7 @@ class MatchesScreen extends ConsumerWidget {
                 ),
               ),
             if ((incoming.value ?? const <ConnectionRequest>[]).isNotEmpty)
-              _RequestsSection(
+              ConnectionRequestsSection(
                 requests: incoming.value ?? const <ConnectionRequest>[],
                 encounters: items,
               ),
@@ -225,8 +230,12 @@ class _EncounterCard extends ConsumerWidget {
   }
 }
 
-class _RequestsSection extends ConsumerWidget {
-  const _RequestsSection({required this.requests, required this.encounters});
+class ConnectionRequestsSection extends ConsumerWidget {
+  const ConnectionRequestsSection({
+    required this.requests,
+    required this.encounters,
+    super.key,
+  });
   final List<ConnectionRequest> requests;
   final List<Encounter> encounters;
   @override
@@ -248,16 +257,23 @@ class _RequestsSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  ref
-                          .watch(encounterProfileProvider(r.senderUserId))
-                          .value
-                          ?.displayName ??
+                  (r.isDirect
+                          ? ref.watch(directRequestSenderProvider(r.id)).value
+                          : ref
+                                .watch(encounterProfileProvider(r.senderUserId))
+                                .value
+                                ?.displayName) ??
                       'Someone',
                 ),
-                const Text('They said hi.'),
-                _RequestContext(request: r, encounters: encounters),
+                if (r.isDirect)
+                  const Text('Direct connection request')
+                else ...[
+                  const Text('They said hi.'),
+                  _RequestContext(request: r, encounters: encounters),
+                ],
                 const SizedBox(height: 8),
                 _RequestDecisionActions(key: ValueKey(r.id), request: r),
+                if (r.isDirect) BlockUserAction(userId: r.senderUserId),
               ],
             ),
           ),
@@ -379,7 +395,11 @@ class _RequestDecisionActionsState
     children: [
       TextButton(
         onPressed: busy ? null : () => decide(false),
-        child: Text(busy && !accepting ? 'Updating…' : 'Not now'),
+        child: Text(
+          busy && !accepting
+              ? 'Updating…'
+              : (widget.request.isDirect ? 'Decline' : 'Not now'),
+        ),
       ),
       FilledButton(
         onPressed: busy ? null : () => decide(true),

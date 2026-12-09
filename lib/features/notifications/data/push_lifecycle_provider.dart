@@ -1,17 +1,46 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/auth_providers.dart';
 import 'device_token_providers.dart';
 import 'push_notification_service.dart';
 import 'notification_providers.dart';
+import '../../nearby/data/nearby_activity.dart';
 
-final pushLifecycleProvider = Provider<void>((ref) {
-  final session = ref.watch(authSessionProvider).value;
+typedef PendingPush = ({String userId, String route});
+
+final pendingPushProvider = NotifierProvider<PendingPushNotifier, PendingPush?>(
+  PendingPushNotifier.new,
+);
+
+class PendingPushNotifier extends Notifier<PendingPush?> {
+  @override
+  PendingPush? build() => null;
+  void set(PendingPush? destination) => state = destination;
+}
+
+final pushLifecycleProvider = Provider<PushNotificationService?>((ref) {
+  final userId = ref.watch(
+    authSessionProvider.select((session) => session.value?.user.id),
+  );
   final repository = ref.watch(deviceTokenRepositoryProvider);
-  if (session == null || repository == null) return;
-  final service = PushNotificationService(repository, session.user.id);
+  if (userId == null || repository == null) return null;
+  final service = PushNotificationService(repository, userId);
   service.onForeground = () async {
+    if (!ref.mounted) return;
     ref.invalidate(notificationsProvider);
+    ref.invalidate(nearbyActivityProvider);
   };
-  service.start();
-  ref.onDispose(service.dispose);
+  service.onTap = (data) async {
+    final route = PushNotificationService.route(data);
+    if (route != null && ref.mounted) {
+      ref.read(pendingPushProvider.notifier).set((
+        userId: userId,
+        route: route,
+      ));
+    }
+  };
+  unawaited(service.start());
+  ref.onDispose(() => unawaited(service.dispose()));
+  return service;
 });

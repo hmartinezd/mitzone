@@ -13,7 +13,8 @@ class ConnectionRequest {
   final String id;
   final String senderUserId;
   final String recipientUserId;
-  final String encounterId;
+  final String? encounterId;
+  bool get isDirect => encounterId == null;
   final String? contextId;
   final DateTime createdAt;
   final ConnectionRequestStatus status;

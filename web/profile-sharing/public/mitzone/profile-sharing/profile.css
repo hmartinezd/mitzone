@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light;
+  color: #466274;
+  background: #faf9f6;
+  font: 100%/1.6 system-ui, sans-serif;
+}
+body { margin: 0; }
+main {
+  max-width: 34rem;
+  margin: clamp(2rem, 10vh, 6rem) auto;
+  padding: 0 clamp(1.25rem, 5vw, 2.5rem) 2rem;
+}
+img { display: block; border-radius: 1.2rem; }
+h1, h2 { color: #376284; font-family: Georgia, serif; line-height: 1.16; }
+h1 { font-size: clamp(2rem, 7vw, 3.3rem); margin: 0.8em 0 0.5em; }
+h2 { font-size: 1.55rem; }
+section { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #d4af37; }
+a { color: #376284; text-underline-offset: 0.18em; }
+.button {
+  display: inline-block;
+  background: #d4af37;
+  color: #253339;
+  padding: 0.7rem 1.35rem;
+  border-radius: 0.55rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+[hidden] { display: none; }
+a:focus-visible { outline: 2px solid #376284; outline-offset: 4px; }

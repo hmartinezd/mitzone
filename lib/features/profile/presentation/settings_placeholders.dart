@@ -10,6 +10,7 @@ import '../../../core/auth/auth_providers.dart';
 import '../data/profile_providers.dart';
 import '../data/public_peer_profiles.dart';
 import '../../notifications/data/notification_settings_provider.dart';
+import '../../notifications/data/push_lifecycle_provider.dart';
 import '../../personality/data/personality_providers.dart';
 
 class AccountSettingsScreen extends ConsumerStatefulWidget {
@@ -70,6 +71,7 @@ class _AccountSettingsState extends ConsumerState<AccountSettingsScreen> {
     try {
       final userId = await ref.read(currentUserIdProvider.future);
       await ref.read(personalityDraftStoreProvider).clear(userId);
+      await ref.read(pushLifecycleProvider)?.unregister();
       await ref.read(authRepositoryProvider)!.signOut();
       if (!mounted) return;
       ref.invalidate(authSessionProvider);
@@ -77,6 +79,7 @@ class _AccountSettingsState extends ConsumerState<AccountSettingsScreen> {
       context.go('/login');
     } catch (_) {
       if (mounted) {
+        ref.read(pushLifecycleProvider)?.restoreRegistration();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not finish signing out. Please try again.'),

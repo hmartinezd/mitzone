@@ -1,4 +1,9 @@
-enum LocalNotificationType { connectionRequest, connectionAccepted, newMessage }
+enum LocalNotificationType {
+  connectionRequest,
+  connectionAccepted,
+  newMessage,
+  encounter,
+}
 
 class LocalNotification {
   const LocalNotification({
@@ -9,6 +14,7 @@ class LocalNotification {
     required this.entityId,
     required this.destination,
     this.read = false,
+    this.foregroundClaimed = false,
     this.actorUserId,
   });
   final String id;
@@ -18,6 +24,7 @@ class LocalNotification {
   final String entityId;
   final String destination;
   final bool read;
+  final bool foregroundClaimed;
   final String? actorUserId;
   LocalNotification copyWith({bool? read}) => LocalNotification(
     id: id,
@@ -27,6 +34,7 @@ class LocalNotification {
     entityId: entityId,
     destination: destination,
     read: read ?? this.read,
+    foregroundClaimed: foregroundClaimed,
     actorUserId: actorUserId,
   );
 }

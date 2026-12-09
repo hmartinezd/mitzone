@@ -5,8 +5,9 @@ class PushRouteResolver {
     final type = data['type']?.toString();
     final entity = data['entityId']?.toString();
     if (type == 'connection_request' || type == 'connectionRequest') {
-      return AppRoutes.matches;
+      return '${AppRoutes.nearby}?section=requests';
     }
+    if (type == 'encounter') return AppRoutes.nearby;
     if (type == 'connection_accepted' || type == 'connectionAccepted') {
       return AppRoutes.matches;
     }

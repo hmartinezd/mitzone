@@ -98,6 +98,8 @@ class PlatformForegroundLocationSource implements LocationObservationSource {
       latitude: position.latitude,
       longitude: position.longitude,
       observedAt: position.timestamp.toUtc(),
+      accuracyMeters: position.accuracy,
+      isMocked: position.isMocked,
     );
   }
 
@@ -119,5 +121,6 @@ class DemoForegroundLocationSource implements LocationObservationSource {
     latitude: latitude,
     longitude: longitude,
     observedAt: DateTime.now().toUtc(),
+    isMocked: true,
   );
 }

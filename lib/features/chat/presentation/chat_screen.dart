@@ -1,3 +1,5 @@
+import '../../profile/presentation/widgets/visitor_identity_button.dart';
+import '../../profile/data/staging_profile_media.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -100,6 +102,7 @@ class ChatScreen extends ConsumerWidget {
                   connectionId: connection.id,
                   currentUserId: currentUserId,
                   displayName: peerProfileLabel(profiles, otherId),
+                  peerId: otherId,
                 );
               },
             );
@@ -119,12 +122,14 @@ class _ConversationTile extends ConsumerWidget {
     required this.connectionId,
     required this.currentUserId,
     required this.displayName,
+    required this.peerId,
   });
 
   final Conversation? conversation;
   final String connectionId;
   final String currentUserId;
   final String displayName;
+  final String peerId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,6 +143,18 @@ class _ConversationTile extends ConsumerWidget {
           error: (_, _) => 'Messages unavailable',
         ) ??
         'Start a conversation';
+    if (ref.watch(useStagingProfileMediaProvider)) {
+      return ListTile(
+        title: VisitorIdentityButton(name: displayName, peer: peerId),
+        subtitle: Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: IconButton(
+          tooltip: 'Open conversation',
+          onPressed: () => _open(context, ref),
+          icon: const Icon(Icons.chevron_right),
+        ),
+        onTap: () => _open(context, ref),
+      );
+    }
     return ListTile(
       leading: ProfileAvatar(displayName: displayName, radius: 24),
       title: Text(displayName),

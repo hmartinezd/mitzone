@@ -23,6 +23,9 @@ import 'package:mitzone/app/router/app_router.dart';
 import 'package:mitzone/features/navigation/presentation/main_navigation_shell.dart';
 import 'package:mitzone/features/profile/presentation/settings_placeholders.dart';
 
+import 'package:mitzone/features/notifications/data/push_lifecycle_provider.dart';
+import 'package:mitzone/features/notifications/data/push_notification_service.dart';
+
 class MockOnboardingStore implements OnboardingStatusStore {
   @override
   Future<bool> isCompleted() async => true;
@@ -99,6 +102,7 @@ void main() {
     _AccountAuthRepository auth, {
     double scale = 1,
     MemoryLocalStorage? storage,
+    _AccountPush? push,
   }) {
     final router = GoRouter(
       initialLocation: '/account',
@@ -114,6 +118,7 @@ void main() {
     return ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
+        pushLifecycleProvider.overrideWithValue(push),
         localStorageProvider.overrideWithValue(storage ?? MemoryLocalStorage()),
       ],
       child: MaterialApp.router(
@@ -132,8 +137,9 @@ void main() {
     'storage failure leaves account actions retryable without remote mutation',
     (tester) async {
       final auth = _AccountAuthRepository();
+      final push = _AccountPush();
       await tester.pumpWidget(
-        productionAccount(auth, storage: _FailingDraftStorage()),
+        productionAccount(auth, storage: _FailingDraftStorage(), push: push),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sign out'));
@@ -143,6 +149,8 @@ void main() {
         findsOneWidget,
       );
       expect(auth.signOutCalls, 0);
+      expect(push.unregisterCalls, 0);
+      expect(push.restoreCalls, 0);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete account'));
@@ -168,7 +176,9 @@ void main() {
     'configured account controls remain enabled at 2x; cancel does not mutate and sign-out navigates',
     (tester) async {
       final auth = _AccountAuthRepository();
-      await tester.pumpWidget(productionAccount(auth, scale: 2));
+      final push = _AccountPush();
+      auth.onSignOut = () => expect(push.unregisterCalls, 1);
+      await tester.pumpWidget(productionAccount(auth, scale: 2, push: push));
       await tester.pumpAndSettle();
       for (final label in ['Sign out', 'Delete account']) {
         final control = find.widgetWithText(ListTile, label);
@@ -214,6 +224,24 @@ void main() {
       expect(find.text('test-login'), findsOneWidget);
     },
   );
+
+  testWidgets('failed sign-out restores the registration it removed', (
+    tester,
+  ) async {
+    final push = _AccountPush();
+    final auth = _AccountAuthRepository();
+    auth.onSignOut = () => throw StateError('fixture sign-out failure');
+    await tester.pumpWidget(productionAccount(auth, push: push));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(push.unregisterCalls, 1);
+    expect(push.restoreCalls, 1);
+    expect(
+      find.text('Could not finish signing out. Please try again.'),
+      findsOneWidget,
+    );
+  });
 
   group('Profile Nested Route Matrix', () {
     final routes = [
@@ -297,11 +325,13 @@ void main() {
 }
 
 class _AccountAuthRepository implements AuthRepository {
+  VoidCallback? onSignOut;
   int signOutCalls = 0;
   int deleteCalls = 0;
   @override
   Future<void> signOut() async {
     signOutCalls++;
+    onSignOut?.call();
   }
 
   @override
@@ -336,4 +366,18 @@ class _FailingDraftStorage extends MemoryLocalStorage {
   @override
   Future<void> setString(String key, String value) async =>
       throw StateError('fixture storage failure');
+}
+
+class _AccountPush implements PushNotificationService {
+  int unregisterCalls = 0;
+  int restoreCalls = 0;
+
+  @override
+  Future<void> unregister() async => unregisterCalls++;
+
+  @override
+  void restoreRegistration() => restoreCalls++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

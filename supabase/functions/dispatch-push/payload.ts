@@ -8,7 +8,7 @@ export function pushPayload(token: string, id: string, type: string, entityId: s
       token,
       notification: { title: 'Mitzone', body },
       data: nearby ? { type } : { type, entityId },
-      ...(nearby ? {
+      ...(nearby || type === 'newMessage' ? {
         android: { notification: { tag: id } },
         apns: { headers: { 'apns-collapse-id': id } },
       } : {}),

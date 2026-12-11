@@ -1,3 +1,4 @@
+import '../../profile/presentation/widgets/visitor_identity_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -173,9 +174,9 @@ class _AddFriendsPanelState extends ConsumerState<AddFriendsPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  person.displayName,
-                  style: Theme.of(context).textTheme.titleLarge,
+                VisitorIdentityButton(
+                  name: person.displayName,
+                  username: person.username,
                 ),
                 Text('@${person.username}'),
                 TextButton(

@@ -1,3 +1,4 @@
+import '../../features/moments/presentation/my_moments_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -127,6 +128,11 @@ GoRouter createAppRouter({
         builder: (context, state) => const VisualSystemShowcaseScreen(),
       ),
 
+      GoRoute(
+        path: AppRoutes.myMoments,
+        builder: (_, _) => const MyMomentsScreen(),
+      ),
+
       // Main Navigation Shell
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -236,7 +242,9 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'edit',
-                    builder: (context, state) => const EditProfileScreen(),
+                    builder: (context, state) => EditProfileScreen(
+                      photoAction: state.uri.queryParameters['photo'],
+                    ),
                   ),
                   GoRoute(
                     path: 'details',

@@ -1,3 +1,4 @@
+import '../../profile/presentation/widgets/visitor_identity_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +17,6 @@ import 'add_friends_panel.dart';
 import '../../encounters/data/encounter_resolvers.dart';
 import '../../matches/presentation/matches_screen.dart';
 import '../../navigation/presentation/feature_destination_header.dart';
-import '../../profile/presentation/widgets/profile_avatar.dart';
 
 class NearbyScreen extends StatelessWidget {
   const NearbyScreen({
@@ -252,21 +252,10 @@ class _ConnectionCardState extends ConsumerState<_ConnectionCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    ProfileAvatar(
-                      displayName: name,
-                      avatarUri: profile.value?.avatarUri,
-                      radius: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ),
-                  ],
+                VisitorIdentityButton(
+                  name: name,
+                  peer: otherId,
+                  avatarUri: profile.value?.avatarUri,
                 ),
                 const SizedBox(height: 8),
                 Text(

@@ -1,3 +1,5 @@
+import 'package:mitzone/features/profile/data/visitor_profile.dart';
+import 'package:mitzone/features/profile/data/staging_profile_media.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,8 +50,15 @@ const _profiles = {
 Widget _fixture(
   Widget screen, {
   Completer<Map<String, PublicProfile>>? pending,
+  bool visitorProfiles = false,
 }) => ProviderScope(
   overrides: [
+    useStagingProfileMediaProvider.overrideWithValue(visitorProfiles),
+    if (visitorProfiles)
+      visitorProfileProvider.overrideWith((ref, target) async {
+        expect(target, (peer: 'a', username: null));
+        return {'display_name': 'Visitor profile fixture', 'peer_id': 'a'};
+      }),
     productionModeProvider.overrideWithValue(true),
     currentUserIdProvider.overrideWithValue(const AsyncData('me')),
     connectionsProvider.overrideWith((ref) async => _connections),
@@ -84,6 +93,24 @@ Widget _fixture(
 );
 
 void main() {
+  testWidgets(
+    'Chat opens the same visitor profile from the conversation header',
+    (tester) async {
+      await tester.pumpWidget(
+        _fixture(
+          ConversationScreen(conversationId: _conversations.first.id),
+          visitorProfiles: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Sofia')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Visitor profile fixture'), findsOneWidget);
+    },
+  );
+
   test('stable peer key deduplicates and sorts', () {
     expect(publicPeerIdsKey(['b', 'a', '', 'a']), 'a,b');
   });
@@ -103,6 +130,7 @@ void main() {
       final repository = _Profiles();
       final container = ProviderContainer(
         overrides: [
+          useStagingProfileMediaProvider.overrideWithValue(false),
           productionModeProvider.overrideWithValue(true),
           currentUserIdProvider.overrideWithValue(const AsyncData('me')),
           blockedUsersProvider.overrideWith((ref) async => ['b']),
@@ -126,6 +154,7 @@ void main() {
       final repository = _PreviewRepository();
       final container = ProviderContainer(
         overrides: [
+          useStagingProfileMediaProvider.overrideWithValue(false),
           productionModeProvider.overrideWithValue(true),
           currentUserIdProvider.overrideWithValue(const AsyncData('me')),
           connectionsProvider.overrideWith((ref) async => _connections),

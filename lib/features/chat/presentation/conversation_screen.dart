@@ -1,3 +1,5 @@
+import '../../profile/presentation/widgets/visitor_identity_button.dart';
+import '../../profile/data/staging_profile_media.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,9 @@ import '../../../core/identity/identity_providers.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/identity/current_user_provider.dart';
 import '../data/chat_providers.dart';
+import '../data/chat_unread.dart';
+import '../domain/chat_models.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../profile/data/public_peer_profiles.dart';
 import '../../connections/data/connection_providers.dart';
 import 'package:uuid/uuid.dart';
@@ -28,6 +33,45 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   bool _sending = false;
   bool _refreshing = false;
   Timer? _refreshTimer;
+
+  final _acknowledged = <String>{};
+  bool _markingRead = false;
+
+  void _acknowledgeLoadedMessages(List<Message> messages, String? userId) {
+    if (userId == null || _markingRead) return;
+    final unseen = messages
+        .where(
+          (item) =>
+              item.senderUserId != userId && !_acknowledged.contains(item.id),
+        )
+        .map((item) => item.id)
+        .toList();
+    if (unseen.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted ||
+          _markingRead ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          Supabase.instance.client.auth.currentUser?.id != userId) {
+        return;
+      }
+      final conversation = widget.conversationId;
+      _markingRead = true;
+      try {
+        await Supabase.instance.client.rpc<void>(
+          'read_chat_messages',
+          params: {'p_conversation': conversation, 'p_messages': unseen},
+        );
+        if (mounted && widget.conversationId == conversation) {
+          _acknowledged.addAll(unseen);
+        }
+      } catch (_) {
+        // Leave unread and retry during the regular conversation refresh.
+      } finally {
+        _markingRead = false;
+      }
+    });
+  }
 
   Future<void> _refresh() async {
     if (!mounted ||
@@ -92,6 +136,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ? (ref.watch(currentUserIdProvider).value ?? '')
         : identity!.currentUser.id;
     final messages = ref.watch(chatMessagesProvider(widget.conversationId));
+    final loaded = messages.asData?.value;
+    if (ref.watch(unreadChatCountProvider).asData?.value != null &&
+        loaded != null) {
+      _acknowledgeLoadedMessages(loaded, currentUserId);
+    }
     final conversations = ref.watch(chatConversationsProvider);
     final contextState = ref.watch(
       conversationContextProvider(widget.conversationId),
@@ -114,7 +163,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         ? 'Conversation'
         : peerProfileLabel(profiles, otherId);
     return Scaffold(
-      appBar: AppBar(title: Text(displayName)),
+      appBar: AppBar(
+        title: otherId != null && ref.watch(useStagingProfileMediaProvider)
+            ? VisitorIdentityButton(name: displayName, peer: otherId)
+            : Text(displayName),
+      ),
       body: messages.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(

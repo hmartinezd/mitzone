@@ -43,6 +43,7 @@ class AppRoutes {
 
   /// Messages are a protected root destination, outside the bottom tabs.
   static const String chat = '/app/chat';
+  static const String myMoments = '/app/my-moments';
 
   static const String groups = '/app/groups';
 

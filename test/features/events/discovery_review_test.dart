@@ -191,7 +191,7 @@ void main() {
     expect(find.text('Open activities'), findsOneWidget);
   });
 
-  testWidgets('Home reminder is compact and respects large text', (
+  testWidgets('Home Moments cards stay equal and respect large text', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(411, 914);
@@ -206,29 +206,32 @@ void main() {
               data: MediaQueryData(textScaler: TextScaler.linear(scale)),
               child: const Padding(
                 padding: EdgeInsets.all(24),
-                child: SharedMomentsHero(),
+                child: HomeMomentsCards(showDiary: true),
               ),
             ),
           ),
         ),
       );
       expect(tester.takeException(), isNull);
+      final cards = find.descendant(
+        of: find.byType(HomeMomentsCards),
+        matching: find.byType(Card),
+      );
+      expect(cards, findsNWidgets(2));
+      expect(tester.getSize(cards.first), tester.getSize(cards.last));
       expect(
-        find.descendant(
-          of: find.byType(SharedMomentsHero),
-          matching: find.byType(Stack),
-        ),
-        findsNothing,
+        tester.getTopLeft(cards.first).dy,
+        tester.getTopLeft(cards.last).dy,
       );
       if (scale == 1) {
         expect(
-          tester.getSize(find.byType(SharedMomentsHero)).height,
+          tester.getSize(find.byType(HomeMomentsCards)).height,
           lessThan(260),
         );
       }
       expect(
         MediaQuery.textScalerOf(
-          tester.element(find.text('Real moments, intentional connection.')),
+          tester.element(find.text('Shared Moments')),
         ).scale(10),
         10 * scale,
       );

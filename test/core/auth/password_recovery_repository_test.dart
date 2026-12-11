@@ -90,6 +90,36 @@ void main() {
     await client.dispose();
   });
 
+  test(
+    'confirmed deletion is successful when remote sign-out fails after local cleanup',
+    () async {
+      await repository.signIn(
+        email: 'person@example.com',
+        password: 'fixture-password',
+      );
+      expect(client.auth.currentSession, isNotNull);
+      respond = (request) async {
+        if (request.url.path.endsWith('/delete-account')) {
+          return http.Response(
+            '{"deleted":true}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/logout')) {
+          return http.Response('{"msg":"unavailable"}', 500);
+        }
+        throw StateError('Unexpected fixture request');
+      };
+      await repository.deleteAccount();
+      expect(client.auth.currentSession, isNull);
+      expect(
+        requests.any((request) => request.url.path.endsWith('/logout')),
+        isTrue,
+      );
+    },
+  );
+
   Future<void> requestAndRecover() async {
     await repository.requestPasswordReset('person@example.com');
     await repository.handleAuthLink(

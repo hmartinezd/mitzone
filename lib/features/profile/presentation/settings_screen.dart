@@ -8,6 +8,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../core/identity/identity_providers.dart';
 import '../../../core/auth/auth_providers.dart';
+import 'widgets/presence_feedback_settings.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -41,6 +42,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xl),
+          const PresenceFeedbackSettings(),
           const SizedBox(height: AppSpacing.xl),
           if (kDebugMode && !ref.watch(productionModeProvider)) ...[
             const _DeveloperUserSection(),

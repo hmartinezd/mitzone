@@ -75,3 +75,9 @@ for `com.venkoi.mitzone`. Save its client configuration at
 Google Services plugin only when this file exists and the Dart defines select
 `APP_ENV=staging`. Use the same Firebase project for the Staging Edge Function
 credentials. Keep service-account JSON out of the app build and repository.
+
+On Staging, the installed `mitzone_dispatch_push` triggers send a timestamp
+and HMAC signature tied to the table and row ID. The dispatcher rejects
+expired or mismatched signatures. The shared webhook credential is held in
+Vault and Edge Function secrets. The managed `pg_net` queue receives the
+event signature, without the shared credential.

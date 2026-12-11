@@ -1,6 +1,9 @@
+import '../../moments/data/moments_repository.dart';
+import '../../moments/presentation/save_moment_sheet.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -11,13 +14,21 @@ import '../../../core/storage/storage_providers.dart';
 import '../data/encounter_providers.dart';
 import '../data/foreground_location_sources.dart';
 import '../data/foreground_presence_preferences.dart';
+import '../data/presence_audio.dart';
+import '../data/presence_feedback_preferences.dart';
+import '../../../app/theme/app_spacing.dart';
 import '../data/foreground_presence_refresher.dart';
 import '../data/presence_providers.dart';
 import '../domain/foreground_presence_controller.dart';
 
 /// Account-keyed state prevents consent or an in-flight UI from crossing users.
 class ForegroundPresenceCard extends ConsumerWidget {
-  const ForegroundPresenceCard({this.emphasized = false, super.key});
+  const ForegroundPresenceCard({
+    this.emphasized = false,
+    this.experience = false,
+    super.key,
+  });
+  final bool experience;
   final bool emphasized;
 
   @override
@@ -29,6 +40,7 @@ class ForegroundPresenceCard extends ConsumerWidget {
             key: ValueKey(id),
             userId: id,
             emphasized: emphasized,
+            experience: experience,
           ),
           loading: () => const Card(
             child: Padding(
@@ -51,7 +63,9 @@ class _AccountPresenceCard extends ConsumerStatefulWidget {
     super.key,
     required this.userId,
     required this.emphasized,
+    required this.experience,
   });
+  final bool experience;
   final bool emphasized;
   final String userId;
   @override
@@ -68,6 +82,9 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
   bool stopping = false;
   bool stopFailed = false;
   bool stopConfirmed = false;
+  bool expired = false;
+  int activationPulse = 0;
+  int _feedbackGeneration = 0;
   DateTime? expiresAt;
   Timer? expiryTimer;
   String? feedback;
@@ -200,6 +217,7 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
         stopFailed = false;
         feedback =
             'Your last recorded presence has expired. Activate again only when you choose.';
+        expired = true;
       });
     }
 
@@ -215,10 +233,12 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
       return;
     }
     final resuming = recorded && expiresAt != null;
+    final feedbackGeneration = ++_feedbackGeneration;
     setState(() {
       busy = true;
       feedback = null;
       stopConfirmed = false;
+      expired = false;
     });
     try {
       if (!consent) {
@@ -281,17 +301,24 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
               : result;
           if (resuming && result != ForegroundPresenceStatus.recorded) {
             feedback =
-                'Couldn’t resume the existing session. Use Stop, then choose “I’m here” to start a new session.';
+                'Couldn’t resume the existing session. Use Stop, then choose “Activate Presence” to start a new session.';
           }
           if (result == ForegroundPresenceStatus.recorded) {
             expiresAt = service.expiresAt;
             stopFailed = false;
             _refreshAuthorized = true;
+            if (!resuming && widget.experience && canObserve) activationPulse++;
           }
         });
         if (result == ForegroundPresenceStatus.recorded) {
+          if (!resuming && widget.experience && canObserve) {
+            unawaited(_confirmActivationHaptic());
+          }
           ref.invalidate(encountersForCurrentUserProvider);
           _scheduleExpiry();
+          if (recorded) {
+            unawaited(_playSound(PresenceSound.activate, feedbackGeneration));
+          }
           try {
             await preferences.saveExpiry(expiresAt);
           } catch (_) {
@@ -333,6 +360,8 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
 
   Future<void> _stop() async {
     if (busy || restoring) return;
+    final previousExpiry = expiresAt;
+    final feedbackGeneration = ++_feedbackGeneration;
     _refreshAuthorized = false;
     refresher.pause();
     setState(() {
@@ -351,9 +380,16 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
         expiresAt = null;
         stopFailed = false;
         stopConfirmed = true;
-        feedback =
-            'Your active presence record was stopped. This does not remove previous encounters or connections.';
+        expired = false;
+        feedback = widget.experience
+            ? null
+            : 'Your active presence record was stopped. This does not remove previous encounters or connections.';
       });
+      if (previousExpiry != null &&
+          DateTime.now().toUtc().isBefore(previousExpiry) &&
+          ref.read(productionModeProvider)) {
+        unawaited(_playSound(PresenceSound.stop, feedbackGeneration));
+      }
       ref.invalidate(encountersForCurrentUserProvider);
       try {
         await preferences.saveExpiry(null);
@@ -391,26 +427,223 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
     super.dispose();
   }
 
-  void _showPrivacy() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Presence & privacy'),
-      content: const SingleChildScrollView(
-        child: Text(
-          'Browsing and attendance intent do not activate presence. Activation sends your current location to Mitzone to create a coarse shared-place record. Other people do not see your exact coordinates. Updates occur only while these controls are visible and the app is in the foreground, for at most 30 minutes. Stop removes the active record; existing encounters and connections are retained. Contact requires mutual acceptance, and blocks restrict access.',
+  Future<void> _showSaveMoment() async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => SaveMomentSheet(
+        mayObserve: () => canObserve && _refreshAuthorized && recorded,
+      ),
+    );
+    if (mounted && saved == true) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Saved to My Moments.')));
+    }
+  }
+
+  Future<void> _playSound(PresenceSound sound, int generation) async {
+    if (!canObserve) return;
+    try {
+      final enabled = await ref.read(
+        presenceFeedbackPreferenceProvider(PresenceFeedback.sound).future,
+      );
+      if (enabled &&
+          generation == _feedbackGeneration &&
+          canObserve &&
+          (sound == PresenceSound.activate
+              ? recorded && _refreshAuthorized
+              : stopConfirmed)) {
+        await playPresenceSound(sound);
+      }
+    } catch (_) {
+      // Playback is optional and never changes the confirmed state.
+    }
+  }
+
+  Future<void> _confirmActivationHaptic() async {
+    try {
+      final enabled = await ref.read(
+        presenceFeedbackPreferenceProvider(PresenceFeedback.haptic).future,
+      );
+      if (enabled && canObserve && recorded && _refreshAuthorized) {
+        await HapticFeedback.lightImpact();
+      }
+    } catch (_) {
+      // Device feedback is optional and never changes the confirmed state.
+    }
+  }
+
+  void _showPrivacy() async {
+    final canStopRemotely =
+        ref.read(productionModeProvider) &&
+        !recorded &&
+        !stopConfirmed &&
+        !busy &&
+        !restoring;
+    final stop = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Presence & privacy'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Browsing and attendance intent do not activate presence. Activation sends your current location to Mitzone to create a coarse shared-place record. Other people do not see your exact coordinates. Updates occur only while these controls are visible and the app is in the foreground, for at most 30 minutes. Stop removes the active record; existing encounters and connections are retained. Contact requires mutual acceptance, and blocks restrict access.',
+          ),
+        ),
+        actions: [
+          if (canStopRemotely)
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Stop any active presence'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && stop == true) await _stop();
+  }
+
+  Widget _buildExperience(BuildContext context) {
+    final theme = Theme.of(context);
+    final production = ref.watch(productionModeProvider);
+    final active = recorded && _refreshAuthorized && !stopFailed;
+    final paused = production && recorded && !_refreshAuthorized && !stopFailed;
+    final blocked = busy || restoring;
+    final failed =
+        status == ForegroundPresenceStatus.unavailable ||
+        status == ForegroundPresenceStatus.denied;
+    final title = switch (true) {
+      _ when restoring => 'Checking Presence…',
+      _ when stopping => 'Stopping Presence…',
+      _ when stopFailed => 'Stop not confirmed',
+      _ when active => "You're present.",
+      _ when busy => 'Activating Presence…',
+      _ when paused => 'Presence updates paused',
+      _ when expired => 'Presence expired',
+      _ when failed => 'Presence couldn’t start',
+      _ => 'Be where life happens.',
+    };
+    final foreground = active ? ValinorColors.canvas : ValinorColors.blue;
+    final secondary = active ? ValinorColors.canvas : ValinorColors.blueGray;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: active ? ValinorColors.blue : ValinorColors.canvas,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: _PresenceIndicator(active: active, pulse: activationPulse),
+            ),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(color: foreground),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              active
+                  ? 'Live the moment. Let connections happen.'
+                  : paused
+                  ? 'Your record can remain eligible until it expires. Resume to update it.'
+                  : 'Discover the people, connections and moments around you.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(color: foreground),
+            ),
+            if ((active || paused) && expiresAt != null)
+              Text(
+                'Record expires at ${TimeOfDay.fromDateTime(expiresAt!.toLocal()).format(context)}',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: secondary),
+              ),
+            if (feedback case final message?
+                when !stopConfirmed || stopFailed) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(color: secondary),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            if (!recorded || !_refreshAuthorized)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: ValinorColors.blue,
+                  foregroundColor: ValinorColors.canvas,
+                ),
+                onPressed: blocked ? null : _activate,
+                icon: const Icon(Icons.sensors),
+                label: Text(recorded ? 'Resume presence' : 'Activate Presence'),
+              ),
+            if (recorded || stopFailed)
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: foreground,
+                  side: BorderSide(color: foreground),
+                ),
+                onPressed: blocked ? null : _stop,
+                icon: const Icon(Icons.stop_circle_outlined),
+                label: Text(
+                  stopping
+                      ? 'Stopping…'
+                      : stopFailed
+                      ? 'Retry Stop'
+                      : 'Stop Presence',
+                ),
+              ),
+            if (active && ref.watch(myMomentsEnabledProvider))
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                onPressed: blocked ? null : _showSaveMoment,
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('Save to My Moments'),
+              ),
+            TextButton(
+              onPressed: _showPrivacy,
+              style: TextButton.styleFrom(foregroundColor: foreground),
+              child: const Text(
+                'Only when you choose. Always in your control.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (failure ==
+                    ForegroundLocationFailure.permissionPermanentlyDenied ||
+                failure == ForegroundLocationFailure.servicesDisabled)
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () =>
+                          failure == ForegroundLocationFailure.servicesDisabled
+                          ? Geolocator.openLocationSettings()
+                          : Geolocator.openAppSettings(),
+                child: const Text('Settings'),
+              ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.experience) return _buildExperience(context);
     final theme = Theme.of(context);
     // No device-local record is not proof that another device has no presence.
     final serverStateUnknown =
@@ -518,6 +751,16 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
                 label: Text(stopLabel),
               ),
             ],
+            if (ref.watch(myMomentsEnabledProvider) &&
+                recorded &&
+                _refreshAuthorized &&
+                !stopFailed)
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                onPressed: busy || restoring ? null : _showSaveMoment,
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('Save to My Moments'),
+              ),
             if (feedback != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -571,6 +814,60 @@ class _AccountPresenceCardState extends ConsumerState<_AccountPresenceCard>
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PresenceIndicator extends StatelessWidget {
+  const _PresenceIndicator({required this.active, required this.pulse});
+  final bool active;
+  final int pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    final animate =
+        active && pulse > 0 && !MediaQuery.disableAnimationsOf(context);
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: 58,
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(pulse),
+          tween: Tween(begin: animate ? 0 : 1, end: 1),
+          duration: animate ? const Duration(milliseconds: 650) : Duration.zero,
+          curve: Curves.easeOutCubic,
+          builder: (_, progress, _) => Stack(
+            alignment: Alignment.center,
+            children: [
+              for (final initialSize in [42.0, 46.0])
+                if (animate && progress < 1)
+                  Container(
+                    width: initialSize + progress * 12,
+                    height: initialSize + progress * 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: ValinorColors.gold.withValues(
+                        alpha: .18 * (1 - progress),
+                      ),
+                    ),
+                  ),
+              for (final (size, opacity) in [
+                (58.0, .08),
+                (50.0, .16),
+                (42.0, 1.0),
+              ])
+                Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: ValinorColors.gold.withValues(alpha: opacity),
+                  ),
+                ),
+              const Icon(Icons.location_on, color: Colors.white, size: 33),
+            ],
+          ),
         ),
       ),
     );

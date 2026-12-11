@@ -446,7 +446,13 @@ class SupabaseAuthRepository
   @override
   Future<void> deleteAccount() async {
     await client.functions.invoke('delete-account');
-    await client.auth.signOut();
+    try {
+      await client.auth.signOut();
+    } catch (_) {
+      // Account deletion is already committed. A failed remote logout must
+      // not be reported as failed deletion after the SDK clears its session.
+      if (client.auth.currentSession != null) rethrow;
+    }
   }
 
   @override

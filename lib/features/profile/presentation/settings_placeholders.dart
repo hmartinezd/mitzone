@@ -1,3 +1,5 @@
+import '../data/staging_profile_media.dart';
+import 'widgets/profile_visibility_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../data/profile_providers.dart';
 import '../data/public_peer_profiles.dart';
 import '../../notifications/data/notification_settings_provider.dart';
 import '../../notifications/data/push_lifecycle_provider.dart';
+import '../../notifications/data/push_notification_service.dart';
 import '../../personality/data/personality_providers.dart';
 
 class AccountSettingsScreen extends ConsumerStatefulWidget {
@@ -68,10 +71,12 @@ class _AccountSettingsState extends ConsumerState<AccountSettingsScreen> {
 
   Future<void> _signOut() async {
     setState(() => _busy = true);
+    PushNotificationService? push;
     try {
       final userId = await ref.read(currentUserIdProvider.future);
       await ref.read(personalityDraftStoreProvider).clear(userId);
-      await ref.read(pushLifecycleProvider)?.unregister();
+      push = ref.read(pushLifecycleProvider);
+      await push?.unregister();
       await ref.read(authRepositoryProvider)!.signOut();
       if (!mounted) return;
       ref.invalidate(authSessionProvider);
@@ -79,7 +84,7 @@ class _AccountSettingsState extends ConsumerState<AccountSettingsScreen> {
       context.go('/login');
     } catch (_) {
       if (mounted) {
-        ref.read(pushLifecycleProvider)?.restoreRegistration();
+        push?.restoreRegistration();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not finish signing out. Please try again.'),
@@ -152,104 +157,113 @@ class _PrivacySettingsState extends ConsumerState<PrivacySettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final blocked = ref.watch(blockedUsersProvider);
-    return MitzonePageBody(
-      title: 'Blocked people',
-      onBack: () => context.pop(),
-      child: blocked.when(
-        data: (ids) {
-          if (ids.isEmpty) {
-            return const ListTile(
-              leading: Icon(Icons.shield_outlined),
-              title: Text('No blocked people'),
-              subtitle: Text(
-                'People you block appear here. You can block someone from their profile.',
-              ),
-            );
-          }
-          final profiles = ref.watch(
-            publicPeerProfilesProvider(publicPeerIdsKey(ids)),
+    final blockedPeople = blocked.when(
+      data: (ids) {
+        if (ids.isEmpty) {
+          return const ListTile(
+            leading: Icon(Icons.shield_outlined),
+            title: Text('No blocked people'),
+            subtitle: Text(
+              'People you block appear here. You can block someone from their profile.',
+            ),
           );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Blocked people cannot interact with you. Unblocking does not restore a previous connection.',
-              ),
-              if (profiles.hasError)
-                TextButton(
-                  onPressed: () => ref.invalidate(publicPeerProfilesProvider),
-                  child: const Text('Retry names'),
-                ),
-              for (final id in ids)
-                Builder(
-                  builder: (context) {
-                    final profile = profiles.value?[id];
-                    final name = profile?.displayName.trim();
-                    final identifiable = name != null && name.isNotEmpty;
-                    final label = identifiable
-                        ? name
-                        : profiles.isLoading
-                        ? 'Loading identity…'
-                        : 'Identity unavailable';
-                    return ListTile(
-                      leading: ProfileAvatar(
-                        displayName: identifiable ? name : '?',
-                        radius: 20,
-                      ),
-                      title: Text(label),
-                      subtitle: identifiable
-                          ? null
-                          : Text(
-                              'Reference: $id\nTheir name is not available. Keep them blocked unless you recognize this reference.',
-                            ),
-                      trailing: TextButton(
-                        onPressed: profiles.isLoading || _busy.contains(id)
-                            ? null
-                            : () => _confirmUnblock(
-                                id,
-                                identifiable ? name : null,
-                              ),
-                        child: Text(
-                          _busy.contains(id)
-                              ? 'Unblocking…'
-                              : identifiable
-                              ? 'Unblock'
-                              : 'Review',
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              if (profiles.value != null &&
-                  ids.any(
-                    (id) =>
-                        !(profiles.value?[id]?.displayName.trim().isNotEmpty ??
-                            false),
-                  ))
-                TextButton(
-                  onPressed: () => ref.invalidate(publicPeerProfilesProvider),
-                  child: const Text('Retry identities'),
-                ),
-            ],
-          );
-        },
-        loading: () => const Center(
-          child: CircularProgressIndicator(
-            semanticsLabel: 'Loading blocked people',
-          ),
-        ),
-        error: (_, _) => Column(
+        }
+        final profiles = ref.watch(
+          publicPeerProfilesProvider(publicPeerIdsKey(ids)),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'We could not load blocked people. Your blocks have not changed.',
+              'Blocked people cannot interact with you. Unblocking does not restore a previous connection.',
             ),
-            TextButton(
-              onPressed: () => ref.invalidate(blockedUsersProvider),
-              child: const Text('Try again'),
-            ),
+            if (profiles.hasError)
+              TextButton(
+                onPressed: () => ref.invalidate(publicPeerProfilesProvider),
+                child: const Text('Retry names'),
+              ),
+            for (final id in ids)
+              Builder(
+                builder: (context) {
+                  final profile = profiles.value?[id];
+                  final name = profile?.displayName.trim();
+                  final identifiable = name != null && name.isNotEmpty;
+                  final label = identifiable
+                      ? name
+                      : profiles.isLoading
+                      ? 'Loading identity…'
+                      : 'Identity unavailable';
+                  return ListTile(
+                    leading: ProfileAvatar(
+                      displayName: identifiable ? name : '?',
+                      radius: 20,
+                    ),
+                    title: Text(label),
+                    subtitle: identifiable
+                        ? null
+                        : Text(
+                            'Reference: $id\nTheir name is not available. Keep them blocked unless you recognize this reference.',
+                          ),
+                    trailing: TextButton(
+                      onPressed: profiles.isLoading || _busy.contains(id)
+                          ? null
+                          : () =>
+                                _confirmUnblock(id, identifiable ? name : null),
+                      child: Text(
+                        _busy.contains(id)
+                            ? 'Unblocking…'
+                            : identifiable
+                            ? 'Unblock'
+                            : 'Review',
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if (profiles.value != null &&
+                ids.any(
+                  (id) =>
+                      !(profiles.value?[id]?.displayName.trim().isNotEmpty ??
+                          false),
+                ))
+              TextButton(
+                onPressed: () => ref.invalidate(publicPeerProfilesProvider),
+                child: const Text('Retry identities'),
+              ),
           ],
+        );
+      },
+      loading: () => const Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: 'Loading blocked people',
         ),
       ),
+      error: (_, _) => Column(
+        children: [
+          const Text(
+            'We could not load blocked people. Your blocks have not changed.',
+          ),
+          TextButton(
+            onPressed: () => ref.invalidate(blockedUsersProvider),
+            child: const Text('Try again'),
+          ),
+        ],
+      ),
+    );
+    final staging = ref.watch(useStagingProfileMediaProvider);
+    return MitzonePageBody(
+      title: staging ? 'Privacy' : 'Blocked people',
+      onBack: () => context.pop(),
+      child: staging
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ProfileVisibilitySettings(),
+                const ListTile(title: Text('Blocked people')),
+                blockedPeople,
+              ],
+            )
+          : blockedPeople,
     );
   }
 

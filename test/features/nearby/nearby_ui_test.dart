@@ -6,6 +6,37 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'nearby_ui_fixture.dart';
 
 void main() {
+  for (final section in ['friends', 'connections', 'requests', 'moments']) {
+    testWidgets('$section opens the unified visitor profile', (tester) async {
+      final fixture = NearbyUiFixture(visitorProfiles: true)..deliver();
+      await tester.pumpWidget(fixture.app());
+      fixture.router.go(
+        Uri(
+          path: AppRoutes.nearby,
+          queryParameters: {
+            'section': section,
+            if (section == 'friends')
+              'profile': 'mitzone://profile/$fixtureToken',
+          },
+        ).toString(),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fixture Friend'));
+      await tester.pumpAndSettle();
+      expect(find.text('Visitor profile fixture'), findsOneWidget);
+      expect(
+        fixture.visited.single.peer,
+        section == 'friends' ? null : 'fixture-friend',
+      );
+      expect(
+        fixture.visited.single.username,
+        section == 'friends' ? 'fixture_friend' : null,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      fixture.dispose();
+    });
+  }
+
   testWidgets('new request updates the badge, alerts once and opens Requests', (
     tester,
   ) async {

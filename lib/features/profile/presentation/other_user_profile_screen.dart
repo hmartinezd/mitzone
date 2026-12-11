@@ -1,3 +1,9 @@
+import '../../moments/data/moments_repository.dart';
+import '../../moments/presentation/visitor_experiences_section.dart';
+import '../data/visitor_profile.dart';
+import '../data/staging_profile_media.dart';
+import 'widgets/profile_header_card.dart';
+import '../../nearby/data/add_friends_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,15 +26,24 @@ import '../../reporting/domain/report.dart';
 
 class OtherUserProfileScreen extends ConsumerWidget {
   const OtherUserProfileScreen({
-    required this.userId,
-    required this.encounterId,
+    this.userId,
+    this.encounterId,
+    this.username,
     super.key,
   });
-  final String userId;
-  final String encounterId;
+  final String? userId;
+  final String? encounterId;
+  final String? username;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(useStagingProfileMediaProvider)) {
+      return _VisitorProfile(target: (peer: this.userId, username: username));
+    }
+    final userId = this.userId;
+    if (userId == null || encounterId == null) {
+      return const Scaffold(body: Center(child: Text('Profile unavailable')));
+    }
     final encounterState = ref.watch(encountersForCurrentUserProvider);
     return encounterState.when(
       loading: () =>
@@ -156,6 +171,217 @@ class OtherUserProfileScreen extends ConsumerWidget {
     ConnectionGoal.both => 'Social + Professional',
   };
 }
+
+/// The same read-only entry point serves search, relationships and chat.
+void openVisitorProfile(
+  BuildContext context, {
+  String? peer,
+  String? username,
+}) {
+  Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => OtherUserProfileScreen(userId: peer, username: username),
+    ),
+  );
+}
+
+class _VisitorProfile extends ConsumerStatefulWidget {
+  const _VisitorProfile({required this.target});
+  final VisitorTarget target;
+
+  @override
+  ConsumerState<_VisitorProfile> createState() => _VisitorProfileState();
+}
+
+class _VisitorProfileState extends ConsumerState<_VisitorProfile> {
+  bool busy = false;
+
+  Future<void> run(Future<void> Function() action) async {
+    setState(() => busy = true);
+    try {
+      await action();
+      if (mounted) ref.invalidate(visitorProfileProvider(widget.target));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This action is unavailable. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.target;
+    final state = ref.watch(visitorProfileProvider(target));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: state.when(
+        skipLoadingOnRefresh: false,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: TextButton(
+            onPressed: () => ref.invalidate(visitorProfileProvider(target)),
+            child: const Text('Profile could not be loaded. Retry'),
+          ),
+        ),
+        data: (profile) {
+          if (profile == null) {
+            return const Center(child: Text('Profile unavailable'));
+          }
+          final avatar = ref
+              .watch(visitorMediaProvider((target, ProfileMediaKind.avatar)))
+              .asData
+              ?.value;
+          final cover = ref
+              .watch(visitorMediaProvider((target, ProfileMediaKind.cover)))
+              .asData
+              ?.value;
+          final name = profile['display_name'] as String;
+          final peer = profile['peer_id'] as String;
+          final connection = profile['connection_id'] as String?;
+          final incoming = profile['incoming_id'] as String?;
+          final encounter = profile['encounter_id'] as String?;
+          final username = profile['username'] as String?;
+          final interests =
+              (profile['interests'] as List?)?.whereType<String>().toList() ??
+              [];
+          final common =
+              (profile['common_interests'] as List?)
+                  ?.whereType<String>()
+                  .toList() ??
+              [];
+          final pending = profile['pending'] == true;
+          final canAdd = target.username != null || encounter != null;
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              ProfileHeaderCard(
+                displayName: name,
+                username: username,
+                city: (profile['city'] as String?)?.trim() ?? '',
+                bio: (profile['bio'] as String?)?.trim() ?? '',
+                avatar: ProfileAvatar(
+                  displayName: name,
+                  radius: AppSpacing.xxxl,
+                  image: avatar == null ? null : MemoryImage(avatar.bytes),
+                ),
+                coverImage: cover == null ? null : MemoryImage(cover.bytes),
+                coverAlignment: cover?.alignment ?? Alignment.center,
+              ),
+              if (interests.isNotEmpty)
+                _Chips(title: 'Interests', values: interests),
+              if (common.isNotEmpty)
+                _Chips(title: 'Interests in common', values: common),
+              if (ref.watch(experienceSharingEnabledProvider))
+                VisitorExperiencesSection(
+                  key: ValueKey(target),
+                  visitor: target,
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              if (connection != null) ...[
+                const Center(child: Text('Connected')),
+                FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () => run(() async {
+                          final me = await ref.read(
+                            currentUserIdProvider.future,
+                          );
+                          final chat = await ref
+                              .read(chatRepositoryProvider)
+                              .getOrCreateConversation(
+                                connectionId: connection,
+                                userId: me,
+                              );
+                          if (context.mounted) {
+                            context.push('/app/chat/${chat.id}');
+                          }
+                        }),
+                  child: const Text('Message'),
+                ),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final confirmed = await _confirmRemove(context);
+                          if (confirmed && mounted) {
+                            await run(
+                              () => ref
+                                  .read(connectionControllerProvider)
+                                  .remove(connection),
+                            );
+                          }
+                        },
+                  child: const Text('Remove connection'),
+                ),
+              ] else if (incoming != null)
+                FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () => run(() async {
+                          await ref
+                              .read(connectionControllerProvider)
+                              .accept(incoming);
+                        }),
+                  child: const Text('Accept'),
+                )
+              else if (pending)
+                const Center(child: Text('Pending'))
+              else if (canAdd)
+                FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () => run(() async {
+                          if (target.username case final handle?) {
+                            await ref
+                                .read(addFriendsRepositoryProvider)!
+                                .send(handle);
+                            ref.invalidate(incomingConnectionRequestsProvider);
+                          } else if (encounter != null) {
+                            await ref
+                                .read(connectionControllerProvider)
+                                .send(peer, encounter);
+                          }
+                        }),
+                  child: const Text('Add Friend'),
+                ),
+              BlockUserAction(
+                userId: peer,
+                onBlocked: () => Navigator.of(context).pop(),
+              ),
+              _ReportAction(userId: peer),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+Future<bool> _confirmRemove(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Remove connection?'),
+        content: const Text('This will end the connection for both people.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class _ReportAction extends ConsumerStatefulWidget {
   const _ReportAction({required this.userId});
@@ -348,27 +574,7 @@ class _ActionState extends ConsumerState<_Action> {
   };
 
   Future<void> _remove() async {
-    final confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Remove connection?'),
-            content: const Text(
-              'This will end the connection for both people.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Remove'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final confirmed = await _confirmRemove(context);
     if (!confirmed || !mounted) return;
     setState(() => busy = true);
     try {

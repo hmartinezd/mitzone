@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mitzone/app/theme/app_theme.dart';
+import 'package:mitzone/core/config/app_config.dart';
+import 'package:mitzone/core/config/app_environment.dart';
+import 'package:mitzone/core/providers/core_providers.dart';
 import 'package:mitzone/core/identity/current_user_provider.dart';
+import 'package:mitzone/core/storage/storage_providers.dart';
 import 'package:mitzone/features/blocking/data/block_providers.dart';
 import 'package:mitzone/features/blocking/domain/block_repository.dart';
 import 'package:mitzone/features/profile/data/public_peer_profiles.dart';
 import 'package:mitzone/features/profile/domain/public_profile.dart';
 import 'package:mitzone/features/profile/presentation/settings_placeholders.dart';
 import 'package:mitzone/features/notifications/data/notification_settings_provider.dart';
+import 'package:mitzone/features/profile/presentation/widgets/presence_feedback_settings.dart';
+
+import '../../support/memory_local_storage.dart';
 
 class _Blocks implements BlockRepository {
   int calls = 0;
@@ -48,6 +55,38 @@ class _Settings implements NotificationSettingsGateway {
 }
 
 void main() {
+  final localConfig = appConfigProvider.overrideWithValue(
+    AppConfig.validated(env: AppEnvironment.local),
+  );
+  testWidgets('Presence feedback switches are independent and persist', (
+    tester,
+  ) async {
+    final storage = MemoryLocalStorage();
+    Future<void> open() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [localStorageProvider.overrideWithValue(storage)],
+          child: const MaterialApp(
+            home: Scaffold(body: PresenceFeedbackSettings()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final sound = find.widgetWithText(SwitchListTile, 'Presence sounds');
+    final haptics = find.widgetWithText(SwitchListTile, 'Activation haptics');
+    await open();
+    expect(tester.widget<SwitchListTile>(sound).value, isTrue);
+    expect(tester.widget<SwitchListTile>(haptics).value, isTrue);
+    await tester.tap(sound);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+    expect(tester.widget<SwitchListTile>(sound).value, isFalse);
+    expect(tester.widget<SwitchListTile>(haptics).value, isTrue);
+  });
+
   testWidgets(
     'blocked people have distinct names and contextual confirmation',
     (tester) async {
@@ -55,6 +94,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            localConfig,
             currentUserIdProvider.overrideWith((ref) async => 'owner'),
             blockedUsersProvider.overrideWith(
               (ref) => blocks.getBlocked('owner'),
@@ -102,6 +142,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          localConfig,
           blockedUsersProvider.overrideWith((ref) async => ['a', 'b']),
           publicPeerProfilesProvider('a,b').overrideWith((ref) async => {}),
         ],
@@ -123,7 +164,10 @@ void main() {
   testWidgets('empty blocked list is explicit', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [blockedUsersProvider.overrideWith((ref) async => [])],
+        overrides: [
+          localConfig,
+          blockedUsersProvider.overrideWith((ref) async => []),
+        ],
         child: MaterialApp(home: const Scaffold(body: PrivacySettingsScreen())),
       ),
     );

@@ -23,8 +23,9 @@ final pushLifecycleProvider = Provider<PushNotificationService?>((ref) {
   final userId = ref.watch(
     authSessionProvider.select((session) => session.value?.user.id),
   );
+  if (userId == null) return null;
   final repository = ref.watch(deviceTokenRepositoryProvider);
-  if (userId == null || repository == null) return null;
+  if (repository == null) return null;
   final service = PushNotificationService(repository, userId);
   service.onForeground = () async {
     if (!ref.mounted) return;

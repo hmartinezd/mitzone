@@ -48,6 +48,8 @@ Zone? _bindingZone;
 Future<void> bootstrap({
   AppConfigLoader configLoader = AppConfig.fromEnvironment,
   SupabaseInitializer supabaseInitializer = _initializeSupabase,
+  WidgetsBinding Function() initializeBinding =
+      WidgetsFlutterBinding.ensureInitialized,
   AppRunner appRunner = runApp,
 }) async {
   // A retry is invoked from the startup-failure widget's zone. Reusing that
@@ -65,7 +67,7 @@ Future<void> bootstrap({
 
   await runZonedGuarded(
     () async {
-      WidgetsFlutterBinding.ensureInitialized();
+      initializeBinding();
       _bindingZone = Zone.current;
       await _bootstrapInCurrentZone(
         configLoader: configLoader,

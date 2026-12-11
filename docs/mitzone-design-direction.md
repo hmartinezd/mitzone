@@ -11,7 +11,81 @@ The immediate design-review and implementation scope is **Home only**.
 Documenting the broader product direction does not authorize implementation of
 other screens, new features, navigation changes, or backend changes.
 
-## Confirmed product and visual direction
+## Presence-first product principles
+
+**Presence is Mitzone’s central differentiator.** The product starts with a
+person’s voluntary decision to activate Presence in a real-world environment,
+place, event, or activity.
+
+- **Presence first.** Make the current Presence state, activation, Resume,
+  and Stop easy to find and understand. The next Home design review should
+  give Presence greater visual and functional prominence.
+- **Real life first.** Help people spend time in real places and activities.
+  Favor short, useful interactions that let people return to what they are
+  doing. Treat screen time as a cost when it competes with that goal.
+- **Intentional participation.** Presence starts or resumes by explicit
+  choice. Discovery and plans can help someone decide where to go. Sharing a
+  saved experience is a separate decision.
+- **Privacy by design.** Keep Presence bounded and foreground-only, keep raw
+  evidence out of profiles and shared content, and make audience choices and
+  revocation understandable.
+- **Meaningful connections.** Let Shared Moments, connections, and visitor
+  profiles support mutual participation and consent. Let My Moments help
+  people remember real experiences, including experiences they had alone.
+
+Use these principles to judge how Home prioritizes Presence, discovery,
+My Moments, Shared Moments, connections, and profiles. Carry the approved
+Valinor design into the review. A Home redesign requires separate visual
+and interaction approval.
+
+## Approved Home and Presence Experience
+
+The owner approved the compact Home layout and manually tested and approved both
+final Presence cues on December 10, 2026. The signed Staging APK 0.1.1, version
+code 2, is the approved Android review baseline.
+
+### Home layout
+
+The Mitzone wordmark and Messages with its unread badge sit above the panoramic
+profile cover. The compact profile row shows the avatar, display name, “Make
+every moment count.” and Edit Profile. Below it, the Presence panel precedes the
+equal-size Shared Moments and My Moments cards, requests, connections, and
+discovery. Keep the existing Valinor typography, media crop and editing,
+responsive spacing, and bottom navigation.
+
+The inactive panel uses warm ivory, a white pin on a solid gold center with soft
+filled gold halos, and a deep blue **Activate Presence** button. It reads “Be
+where life happens.” and “Discover the people, connections and moments around
+you.” The line “Only when you choose. Always in your control.” opens privacy
+details. Active Presence uses deep blue and retains the lease end time, Stop,
+and Save to My Moments when eligible. Paused Presence offers Resume and Stop.
+Checking, activating, expired, and failed states retain their contextual
+feedback.
+
+Confirmed new activation uses one 650 ms pulse and a static indicator afterward.
+Reduced motion switches directly to the static indicator.
+
+### Final sonic identity
+
+| Action | Asset | Duration |
+| --- | --- | --- |
+| Confirmed activation or successful Resume | [presence-on.wav](../assets/audio/presence-on.wav) | 0.64 s |
+| Confirmed manual Stop of an unexpired Presence record | [presence-off.wav](../assets/audio/presence-off.wav) | 0.67 s |
+
+The cues use the same timbre, with an ascending activation and a gentle
+descending Stop. The approved baseline includes the exact WAV files and native
+playback level. Playback uses a single stream. Ordinary in-app interaction
+sounds, startup, automatic expiry, background transitions, session restoration,
+passive refresh, and failed actions are silent.
+
+Presence sounds and activation haptics have separate device-local controls in
+Settings, both enabled by default. Android plays the cues in normal ringer
+mode without requesting audio focus. iOS uses the ambient audio session. Both
+stop playback when the app leaves the foreground. Presence permissions,
+matching, foreground collection, expiry, and Stop behavior stay on their
+existing paths.
+
+## Recovered product and visual brief
 
 - Mitzone is a social network connecting people through real-world places,
   activities, and shared moments. It is not primarily an event-organizing app.
@@ -27,8 +101,7 @@ other screens, new features, navigation changes, or backend changes.
   people's precise locations.
 - Groups are for shared interests and activities.
 
-These are confirmed direction statements, not detailed interaction or layout
-specifications for all five destinations.
+This section records the recovered brief that preceded the approved Valinor visual direction.
 
 ## Details awaiting visual approval
 

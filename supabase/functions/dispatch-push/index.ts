@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { isAuthorizedWebhook } from './webhook_auth.ts';
+import { isAuthorizedWebhook, isSignedWebhook } from './webhook_auth.ts';
 import { pushPayload } from './payload.ts';
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -22,16 +22,19 @@ async function getAccessToken(): Promise<string> {
 
 // Webhook records are untrusted hints. Only the row ID is used.
 Deno.serve(async (req) => {
-  if (!isAuthorizedWebhook(req, Deno.env.get('PUSH_WEBHOOK_SECRET'))) {
-    return new Response('unauthorized', { status: 401 });
-  }
   const body = await req.json().catch(() => null);
   const source = body?.table;
+  const id = body?.record?.id;
+  const secret = Deno.env.get('PUSH_WEBHOOK_SECRET');
+  if (!isAuthorizedWebhook(req, secret) &&
+      (typeof source !== 'string' || typeof id !== 'string' ||
+       !await isSignedWebhook(req, secret, source, id))) {
+    return new Response('unauthorized', { status: 401 });
+  }
   if (body?.type !== 'INSERT' || body?.schema !== 'public' ||
       !['notifications', 'encounter_alerts'].includes(source)) {
     return new Response('ignored', { status: 202 });
   }
-  const id = body?.record?.id;
   if (typeof id !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
     return new Response('invalid notification ID', { status: 400 });
   }
@@ -50,7 +53,7 @@ Deno.serve(async (req) => {
     ({ recipient_user_id: recipient, type, entity_id: entityId } = notification);
     if (type !== 'connectionRequest' && notification.actor_user_id) {
       const actor = notification.actor_user_id;
-      const { data: blocked, error: blockError } = await admin.from('blocks').select('id')
+      const { data: blocked, error: blockError } = await admin.from('blocks').select('blocker_user_id')
         .or(`and(blocker_user_id.eq.${actor},blocked_user_id.eq.${recipient}),and(blocker_user_id.eq.${recipient},blocked_user_id.eq.${actor})`)
         .limit(1);
       if (blockError) return new Response('authorization check unavailable', { status: 503 });
@@ -80,6 +83,11 @@ Deno.serve(async (req) => {
     if (!claim) return new Response('ignored', { status: 202 });
     recipient = claim.recipient_user_id;
     type = claim.type;
+  }
+  if (type === 'newMessage') {
+    const { data: claimed, error } = await admin.rpc('claim_message_push', { p_id: id });
+    if (error) return new Response('message push claim unavailable', { status: 503 });
+    if (!claimed) return new Response('ignored', { status: 202 });
   }
   const { data: tokens, error: tokenError } = await admin.from('device_tokens')
     .select('id,token').eq('user_id', recipient);

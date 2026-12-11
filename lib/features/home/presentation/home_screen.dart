@@ -1,3 +1,4 @@
+import '../../moments/data/moments_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -178,52 +179,47 @@ class HomeScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.xs),
+            HomeHeader(
+              displayName: profileAsync.asData?.value?.displayName,
+              showGreeting:
+                  !personalizedHeader || profileAsync.asData?.value == null,
+            ),
+            const SizedBox(height: AppSpacing.md),
             profileAsync.when(
               data: (profile) {
                 if (profile == null) {
-                  return Column(
-                    children: [
-                      const HomeHeader(displayName: null),
-                      const SizedBox(height: AppSpacing.md),
-                      _HomeMissingProfile(
-                        onFinish: () => ref.invalidate(currentProfileProvider),
-                      ),
-                    ],
+                  return _HomeMissingProfile(
+                    onFinish: () => ref.invalidate(currentProfileProvider),
                   );
                 }
-                if (personalizedHeader) {
-                  return Column(
-                    children: [
-                      const HomeHeader(displayName: null, showGreeting: false),
-                      const SizedBox(height: AppSpacing.md),
-                      HomeProfileHeader(
+                return personalizedHeader
+                    ? HomeProfileHeader(
                         key: ValueKey(profile.id),
                         profile: profile,
-                      ),
-                    ],
-                  );
-                }
-                return HomeHeader(displayName: profile.displayName);
+                      )
+                    : const SizedBox.shrink();
               },
-              loading: () => const HomeHeader(displayName: null),
-              error: (err, stack) => Column(
-                children: [
-                  const HomeHeader(displayName: null),
-                  const SizedBox(height: AppSpacing.md),
-                  _HomeProfileError(
-                    onRetry: () => ref.invalidate(currentProfileProvider),
-                  ),
-                ],
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => _HomeProfileError(
+                onRetry: () => ref.invalidate(currentProfileProvider),
               ),
             ),
-            const SizedBox(height: AppSpacing.xxl),
+            const SizedBox(height: AppSpacing.sm),
             if (TickerMode.valuesOf(context).enabled)
-              ForegroundPresenceCard(emphasized: personalizedHeader),
-            const SizedBox(height: AppSpacing.lg),
-            if (actionable) ...[social, const SizedBox(height: AppSpacing.lg)],
-            const SharedMomentsHero(),
-            const SizedBox(height: AppSpacing.lg),
+              const ForegroundPresenceCard(experience: true),
+            const SizedBox(height: AppSpacing.md),
+            HomeMomentsCards(showDiary: ref.watch(myMomentsEnabledProvider)),
+            const SizedBox(height: AppSpacing.md),
+            if (actionable ||
+                priority != HomeActivityPriority.lowActivity ||
+                encounters.hasError ||
+                incomingRequests.hasError ||
+                connections.hasError ||
+                conversations.hasError) ...[
+              social,
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (priority == HomeActivityPriority.lowActivity &&
                 encounters.hasValue &&
                 incomingRequests.hasValue &&
@@ -255,15 +251,6 @@ class HomeScreen extends ConsumerWidget {
             ],
             HomeDiscovery(interests: interests),
             const SizedBox(height: AppSpacing.xxl),
-            if (!actionable &&
-                (priority != HomeActivityPriority.lowActivity ||
-                    encounters.hasError ||
-                    incomingRequests.hasError ||
-                    connections.hasError ||
-                    conversations.hasError)) ...[
-              social,
-              const SizedBox(height: AppSpacing.xxl),
-            ],
             const SizedBox(height: AppSpacing.xxl),
           ],
         ),

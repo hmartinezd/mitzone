@@ -11,9 +11,10 @@ Deno.test('nearby push data contains only the route type and collapses equivalen
   }
 });
 
-Deno.test('message pushes retain their existing conversation navigation metadata', () => {
-  assertEquals(pushPayload('fixture-device', 'fixture-alert', 'newMessage', 'fixture-chat').message.data, {
-    type: 'newMessage',
-    entityId: 'fixture-chat',
-  });
+Deno.test('message push is generic, preserves routing, and collapses duplicate delivery', () => {
+  const payload = pushPayload('fixture-device', 'fixture-alert', 'newMessage', 'fixture-chat');
+  assertEquals(payload.message.data, { type: 'newMessage', entityId: 'fixture-chat' });
+  assertEquals(payload.message.notification, { title: 'Mitzone', body: 'You have a new message.' });
+  assertEquals(payload.message.android?.notification.tag, 'fixture-alert');
+  assertEquals(payload.message.apns?.headers['apns-collapse-id'], 'fixture-alert');
 });

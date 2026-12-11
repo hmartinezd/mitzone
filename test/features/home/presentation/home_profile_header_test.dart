@@ -51,11 +51,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfileAvatar), findsOneWidget);
       expect(find.text('Taylor Rivera'), findsOneWidget);
-      expect(find.text('New York'), findsOneWidget);
-      expect(find.text('Edit profile'), findsOneWidget);
+      expect(find.text('Make every moment count.'), findsOneWidget);
+      expect(find.byTooltip('Edit profile'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byTooltip('Edit cover photo'));
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Cover photo options'));
       await tester.pumpAndSettle();
       expect(find.text('Saved only on this device.'), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -101,9 +102,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Edit cover photo'));
+    await tester.tap(find.bySemanticsLabel('Cover photo options'));
     await tester.pumpAndSettle();
-    expect(find.text('Private to your account.'), findsOneWidget);
+    expect(
+      find.text('Your profile visibility settings apply.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Reposition cover photo'));
     await tester.pumpAndSettle();
     final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();

@@ -1,3 +1,4 @@
+import '../../moments/presentation/my_moments_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -98,6 +99,7 @@ class _ProfileContent extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         _ProfileHeader(profile: profile),
+        const MyMomentsLink(),
         const SizedBox(height: AppSpacing.lg),
         _CompletionCard(profile: profile),
         const SizedBox(height: AppSpacing.lg),

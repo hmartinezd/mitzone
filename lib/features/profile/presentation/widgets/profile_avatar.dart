@@ -12,6 +12,7 @@ class ProfileAvatar extends StatelessWidget {
     required this.displayName,
     super.key,
     this.avatarUri,
+    this.image,
     this.ownerId,
     this.radius = 50,
     this.onEdit,
@@ -23,6 +24,7 @@ class ProfileAvatar extends StatelessWidget {
 
   /// The local or remote URI for the avatar image.
   final String? avatarUri;
+  final ImageProvider? image;
   final String? ownerId;
 
   /// The radius of the avatar.
@@ -36,6 +38,7 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (image != null) return _buildAvatar(context, image);
     if (avatarUri == 'mitzone:avatar' && ownerId != null) {
       return Consumer(
         builder: (context, ref, _) {

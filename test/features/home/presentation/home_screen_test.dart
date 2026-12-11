@@ -213,7 +213,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(findHomeText('Activate presence')).dy,
+        tester.getTopLeft(findHomeText('Activate Presence')).dy,
         lessThan(tester.getTopLeft(findHomeText('Review request')).dy),
       );
       expect(
@@ -413,11 +413,14 @@ void main() {
       expect(findHomeText('Hi, Hector'), findsOneWidget);
       expect(
         findHomeText(
-          'Choose when to be discoverable to people who share a place and time with you.',
+          'Discover the people, connections and moments around you.',
         ),
         findsOneWidget,
       );
-      expect(findHomeText('Your presence. Your choice.'), findsOneWidget);
+      expect(
+        findHomeText('Only when you choose. Always in your control.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -481,11 +484,8 @@ void main() {
         createHomeScreen(profileState: const AsyncValue.data(null)),
       );
       await tester.pumpAndSettle();
-      expect(
-        findHomeText('Real moments, intentional connection.'),
-        findsOneWidget,
-      );
-      expect(findHomeText('Activate presence'), findsOneWidget);
+      expect(findHomeText('Shared Moments'), findsOneWidget);
+      expect(findHomeText('Activate Presence'), findsOneWidget);
       expect(findHomeText('Happening around you'), findsOneWidget);
       expect(findHomeText('Upcoming activities'), findsNothing);
       expect(findHomeText('Events near you'), findsNothing);
@@ -630,22 +630,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(findHomeText('Presence off'), findsOneWidget);
+      expect(findHomeText('Be where life happens.'), findsOneWidget);
+      expect(findHomeText('Activate Presence'), findsOneWidget);
+      expect(findHomeText('Shared Moments'), findsOneWidget);
       expect(
-        findHomeText('Real moments, intentional connection.'),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .getTopLeft(findHomeText('Real moments, intentional connection.'))
-            .dy,
+        tester.getTopLeft(findHomeText('Shared Moments')).dy,
         lessThan(tester.getTopLeft(findHomeText('Happening around you')).dy),
       );
       expect(
-        tester.getTopLeft(findHomeText('Happening around you')).dy,
-        lessThan(
-          tester.getTopLeft(findHomeText("1 person you've connected with")).dy,
-        ),
+        tester.getTopLeft(findHomeText("1 person you've connected with")).dy,
+        lessThan(tester.getTopLeft(findHomeText('Happening around you')).dy),
       );
     });
 
@@ -874,7 +868,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(findHomeText('Try again'), findsOneWidget);
-        expect(findHomeText('Activate presence'), findsOneWidget);
+        expect(findHomeText('Activate Presence'), findsOneWidget);
         expect(
           findHomeText('You’re discoverable here for a limited time.'),
           findsNothing,
@@ -1245,8 +1239,8 @@ void main() {
           );
           for (final label in [
             'Welcome back',
-            'Real moments, intentional connection.',
-            'Activate presence',
+            'Shared Moments',
+            'Activate Presence',
             'Happening around you',
             'Google Maps',
             'DEMO',

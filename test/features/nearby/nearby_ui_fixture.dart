@@ -1,3 +1,4 @@
+import 'package:mitzone/features/profile/data/staging_profile_media.dart';
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
@@ -15,12 +16,30 @@ import 'package:mitzone/features/nearby/data/add_friends_repository.dart';
 import 'package:mitzone/features/nearby/data/nearby_activity.dart';
 import 'package:mitzone/features/nearby/presentation/nearby_screen.dart';
 import 'package:mitzone/features/notifications/domain/local_notification.dart';
+import 'package:mitzone/core/identity/current_user_provider.dart';
+import 'package:mitzone/features/connections/domain/connection.dart';
+import 'package:mitzone/features/connections/domain/connection_repository.dart';
+import 'package:mitzone/features/encounters/data/encounter_resolvers.dart';
+import 'package:mitzone/features/encounters/domain/encounter.dart';
+import 'package:mitzone/features/profile/data/visitor_profile.dart';
+import 'package:mitzone/features/profile/domain/public_profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const fixtureToken = '01111111-2222-4333-8444-555555555555';
 
 class NearbyUiFixture implements NearbyActivityActions {
-  NearbyUiFixture({this.nativeLinks = false});
+  NearbyUiFixture({this.nativeLinks = false, this.visitorProfiles = false});
+
+  final bool visitorProfiles;
+  final visited = <VisitorTarget>[];
+  final moment = Encounter(
+    id: 'fixture-moment',
+    currentUserId: 'fixture-user',
+    otherUserId: 'fixture-friend',
+    eventId: 'cell:fixture',
+    overlapStart: DateTime.utc(2026, 12, 9, 9),
+    overlapEnd: DateTime.utc(2026, 12, 9, 9, 6),
+  );
 
   final bool nativeLinks;
   final updates = StreamController<List<LocalNotification>>.broadcast();
@@ -101,6 +120,40 @@ class NearbyUiFixture implements NearbyActivityActions {
 
   Widget app() => ProviderScope(
     overrides: [
+      useStagingProfileMediaProvider.overrideWithValue(visitorProfiles),
+      if (visitorProfiles) ...[
+        visitorProfileProvider.overrideWith((ref, target) async {
+          visited.add(target);
+          return {
+            'display_name': 'Visitor profile fixture',
+            'peer_id': 'fixture-friend',
+          };
+        }),
+        currentUserIdProvider.overrideWithValue(AsyncData(currentUserId)),
+        connectionsProvider.overrideWith(
+          (ref) async => [
+            Connection(
+              id: 'fixture-connection',
+              userAId: currentUserId,
+              userBId: 'fixture-friend',
+              encounterId: moment.id,
+              connectedAt: moment.overlapEnd,
+            ),
+          ],
+        ),
+        encounterProfileProvider.overrideWith(
+          (ref, id) async => PublicProfile(
+            id: id,
+            displayName: id == currentUserId
+                ? 'Fixture Owner'
+                : 'Fixture Friend',
+          ),
+        ),
+        encounterEventProvider.overrideWith((ref, id) => null),
+        relationshipProvider(
+          moment,
+        ).overrideWith((ref) async => RelationshipState.none),
+      ],
       productionModeProvider.overrideWithValue(false),
       profileLinkEventsProvider.overrideWithValue(
         nativeLinks ? AppLinks() : null,
@@ -114,7 +167,9 @@ class NearbyUiFixture implements NearbyActivityActions {
           listener.onCancel = subscription.cancel;
         }),
       ),
-      encountersForCurrentUserProvider.overrideWith((_) async => []),
+      encountersForCurrentUserProvider.overrideWith(
+        (_) async => visitorProfiles ? [moment] : [],
+      ),
       incomingConnectionRequestsProvider.overrideWith(
         (_) async => [
           if (delivered)

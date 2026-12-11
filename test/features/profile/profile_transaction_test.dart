@@ -153,6 +153,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('profile_avatar_edit_target')));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.textContaining(RegExp(r'^(Choose|Change) profile photo$')),
+      );
+      await tester.pumpAndSettle();
 
       expect(avatarStorage.saveCount, 0);
       expect(profileRepo.saveCount, 0);
@@ -168,6 +172,10 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('profile_avatar_edit_target')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.textContaining(RegExp(r'^(Choose|Change) profile photo$')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Failed to pick image.'), findsOneWidget);
@@ -190,6 +198,10 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('profile_avatar_edit_target')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.textContaining(RegExp(r'^(Choose|Change) profile photo$')),
+        );
         await tester.pumpAndSettle();
 
         final saveButton = find.text('Save Changes');
@@ -221,6 +233,10 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('profile_avatar_edit_target')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.textContaining(RegExp(r'^(Choose|Change) profile photo$')),
+        );
         await tester.pumpAndSettle();
 
         final saveButton = find.text('Save Changes');
@@ -259,6 +275,10 @@ void main() {
 
         await tester.tap(find.byKey(const Key('profile_avatar_edit_target')));
         await tester.pumpAndSettle();
+        await tester.tap(
+          find.textContaining(RegExp(r'^(Choose|Change) profile photo$')),
+        );
+        await tester.pumpAndSettle();
 
         final saveButton = find.text('Save Changes');
         await tester.ensureVisible(saveButton);
@@ -292,6 +312,10 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('profile_avatar_edit_target')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.textContaining(RegExp(r'^(Choose|Change) profile photo$')),
+        );
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Save Changes'));
         await tester.tap(find.text('Save Changes'));

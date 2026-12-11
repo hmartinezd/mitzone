@@ -3,7 +3,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-Future<Uint8List> encodeProfileImage(File source, {int maxEdge = 1200}) async {
+Future<Uint8List> encodeProfileImage(
+  File source, {
+  int maxEdge = 1200,
+  int maxBytes = 1536 * 1024,
+}) async {
   if (await source.length() > 8 * 1024 * 1024) {
     throw const FormatException('Image is too large');
   }
@@ -28,7 +32,7 @@ Future<Uint8List> encodeProfileImage(File source, {int maxEdge = 1200}) async {
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         if (png == null) continue;
         final pixels = _pixelChunks(png);
-        if (pixels.lengthInBytes <= 1536 * 1024) return pixels;
+        if (pixels.lengthInBytes <= maxBytes) return pixels;
       } finally {
         image.dispose();
       }

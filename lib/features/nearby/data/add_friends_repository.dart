@@ -67,8 +67,10 @@ class AddFriendsRepository {
   final SupabaseClient client;
 
   Future<FriendHandle?> ownHandle() async {
-    final row = await client.rpc('my_friend_handle').maybeSingle();
-    if (row == null) return null;
+    // These lookups can return zero rows. Keep PostgREST's array response.
+    final rows = await client.rpc('my_friend_handle').select();
+    if (rows.isEmpty) return null;
+    final row = rows.single;
     return (
       username: row['username'] as String,
       shareToken: row['share_token'] as String,
@@ -84,13 +86,14 @@ class AddFriendsRepository {
   }
 
   Future<FriendSearchResult?> find({String? username, String? token}) async {
-    final row = await client
+    final rows = await client
         .rpc(
           'find_friend',
           params: {'p_username': username, 'p_share_token': token},
         )
-        .maybeSingle();
-    if (row == null) return null;
+        .select();
+    if (rows.isEmpty) return null;
+    final row = rows.single;
     return (
       username: row['username'] as String,
       displayName: row['display_name'] as String,

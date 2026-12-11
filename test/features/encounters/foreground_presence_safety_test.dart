@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mitzone/app/mitzone_binding.dart';
 import 'package:mitzone/core/auth/auth_providers.dart';
 import 'package:mitzone/core/identity/current_user_provider.dart';
 import 'package:mitzone/core/storage/storage_providers.dart';
@@ -12,6 +14,8 @@ import 'package:mitzone/features/encounters/data/foreground_presence_preferences
 import 'package:mitzone/features/encounters/data/foreground_presence_refresher.dart';
 import 'package:mitzone/features/encounters/data/foreground_presence_service.dart';
 import 'package:mitzone/features/encounters/data/presence_providers.dart';
+import 'package:mitzone/features/encounters/data/presence_audio.dart';
+import 'package:mitzone/features/encounters/data/presence_feedback_preferences.dart';
 import 'package:mitzone/features/encounters/domain/foreground_presence_controller.dart';
 import 'package:mitzone/features/encounters/domain/location_observation.dart';
 import 'package:mitzone/features/encounters/presentation/foreground_presence_card.dart';
@@ -104,6 +108,8 @@ Widget _app(
   MemoryLocalStorage storage,
   ForegroundPresenceService service, {
   bool visible = true,
+  bool experience = false,
+  bool reduceMotion = false,
 }) => ProviderScope(
   overrides: [
     productionModeProvider.overrideWithValue(true),
@@ -115,11 +121,15 @@ Widget _app(
     ),
   ],
   child: MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      child: child!,
+    ),
     home: Scaffold(
       body: SingleChildScrollView(
         child: TickerMode(
           enabled: visible,
-          child: const ForegroundPresenceCard(),
+          child: ForegroundPresenceCard(experience: experience),
         ),
       ),
     ),
@@ -133,7 +143,140 @@ Future<void> _activate(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+List<String> _captureAudio(WidgetTester tester) {
+  final calls = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(presenceAudioChannel, (call) async {
+    calls.add(call.method);
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(presenceAudioChannel, null),
+  );
+  return calls;
+}
+
 void main() {
+  testWidgets(
+    'ordinary platform clicks are swallowed and haptics still pass through',
+    (tester) async {
+      final platform = tester.binding.defaultBinaryMessenger;
+      final calls = <String>[];
+      platform.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(
+        () => platform.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final channel = MethodChannel(
+        SystemChannels.platform.name,
+        SystemChannels.platform.codec,
+        QuietUiMessenger(platform),
+      );
+      await channel.invokeMethod<void>(
+        'SystemSound.play',
+        'SystemSoundType.click',
+      );
+      await channel.invokeMethod<void>(
+        'HapticFeedback.vibrate',
+        'HapticFeedbackType.lightImpact',
+      );
+      expect(calls, ['HapticFeedback.vibrate']);
+    },
+  );
+
+  testWidgets('only a confirmed manual Stop plays the descending cue', (
+    tester,
+  ) async {
+    final audio = _captureAudio(tester);
+    final gateway = _Gateway();
+    final service = ForegroundPresenceService(
+      location: _Location(),
+      presence: gateway,
+    );
+    await tester.pumpWidget(_app(MemoryLocalStorage(), service));
+    await tester.pumpAndSettle();
+    await _activate(tester);
+    expect(audio, ['activate']);
+
+    gateway.failStop = true;
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(audio, ['activate']);
+
+    gateway.failStop = false;
+    gateway.pendingStop = Completer<void>();
+    await tester.tap(find.text('Retry Stop'));
+    await tester.pumpAndSettle();
+    expect(audio, ['activate']);
+    gateway.pendingStop!.complete();
+    await tester.pumpAndSettle();
+    expect(audio, ['activate', 'stop']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'Home confirms once, honors reduced motion ($reduced), and displays expiry',
+      (tester) async {
+        final gateway = _Gateway()..pendingRecord = Completer<DateTime>();
+        final service = ForegroundPresenceService(
+          location: _Location(),
+          presence: gateway,
+        );
+        final audio = _captureAudio(tester);
+        final storage = MemoryLocalStorage();
+        await storage.setBool(PresenceFeedback.sound.storageKey, !reduced);
+        final haptics = <MethodCall>[];
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'HapticFeedback.vibrate') haptics.add(call);
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.pumpWidget(
+          _app(storage, service, experience: true, reduceMotion: reduced),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Be where life happens.'), findsOneWidget);
+        await tester.tap(find.text('Activate Presence'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continue'));
+        await tester.pump();
+        expect(find.text('Activating Presence…'), findsOneWidget);
+        expect(haptics, isEmpty);
+        expect(audio, isEmpty);
+        gateway.pendingRecord!.complete(
+          DateTime.now().toUtc().add(const Duration(seconds: 5)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text("You're present."), findsOneWidget);
+        expect(find.text('Stop Presence'), findsOneWidget);
+        final halo = find.byKey(const ValueKey(1));
+        final tween = tester.widget<TweenAnimationBuilder<double>>(halo);
+        expect(
+          tween.duration,
+          reduced ? Duration.zero : const Duration(milliseconds: 650),
+        );
+        expect(haptics, hasLength(1));
+        await tester.pump(const Duration(milliseconds: 700));
+        await tester.pump(const Duration(seconds: 6));
+        expect(find.text('Presence expired'), findsOneWidget);
+        expect(audio, reduced ? isEmpty : ['activate']);
+        expect(haptics, hasLength(1));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets(
     'unknown server presence remains explicit and stoppable without location',
     (tester) async {
@@ -156,6 +299,32 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Home keeps remote Stop in the privacy dialog', (tester) async {
+    final location = _Location();
+    final gateway = _Gateway();
+    await tester.pumpWidget(
+      _app(
+        MemoryLocalStorage(),
+        ForegroundPresenceService(location: location, presence: gateway),
+        experience: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Stop any active presence'), findsNothing);
+    expect(find.text('Stop Presence'), findsNothing);
+    await tester.tap(
+      find.text('Only when you choose. Always in your control.'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Presence & privacy'), findsOneWidget);
+    await tester.tap(find.text('Stop any active presence'));
+    await tester.pumpAndSettle();
+    expect(gateway.stops, 1);
+    expect(location.calls, 0);
+    expect(find.text('Be where life happens.'), findsOneWidget);
+    expect(find.textContaining('record was stopped'), findsNothing);
+  });
 
   test(
     'consent and recorded expiry are scoped to one account; legacy consent is ignored',
@@ -323,6 +492,7 @@ void main() {
   testWidgets(
     'explicit Resume after restart refreshes the existing lease and restarts the timer',
     (tester) async {
+      final audio = _captureAudio(tester);
       final storage = MemoryLocalStorage();
       final preferences = ForegroundPresencePreferences(storage, 'account-a');
       final expiry = DateTime.now().toUtc().add(const Duration(minutes: 20));
@@ -338,6 +508,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(location.calls, 0);
       expect(gateway.restores, 0);
+      expect(audio, isEmpty);
 
       await tester.tap(find.text('Resume presence'));
       await tester.pumpAndSettle();
@@ -345,6 +516,7 @@ void main() {
       expect(service.expiresAt, expiry);
       expect(gateway.restores, 1);
       expect(gateway.refreshes, 1);
+      expect(audio, ['activate']);
       expect(gateway.records, 0);
 
       await tester.pump(const Duration(minutes: 1));
@@ -352,6 +524,7 @@ void main() {
       expect(location.calls, 2);
       expect(gateway.restores, 1);
       expect(gateway.refreshes, 2);
+      expect(audio, ['activate']);
       expect(gateway.records, 0);
       await tester.pumpWidget(const SizedBox.shrink());
     },

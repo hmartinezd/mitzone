@@ -10,6 +10,13 @@ class SupabasePresenceRepository
   String? _foregroundEvidenceId;
   String? _foregroundOwnerId;
 
+  String? get foregroundLeaseId {
+    final owner = client.auth.currentUser?.id;
+    return owner != null && owner == _foregroundOwnerId
+        ? _foregroundEvidenceId
+        : null;
+  }
+
   @override
   Future<void> stopForegroundPresence() async {
     await client.rpc('stop_foreground_presence');

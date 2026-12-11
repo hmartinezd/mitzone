@@ -6,6 +6,8 @@ class LocationObservation {
     required this.latitude,
     required this.longitude,
     required this.observedAt,
+    this.accuracyMeters,
+    this.isMocked = false,
   }) {
     if (latitude < -90 ||
         latitude > 90 ||
@@ -21,6 +23,8 @@ class LocationObservation {
   final double latitude;
   final double longitude;
   final DateTime observedAt;
+  final double? accuracyMeters;
+  final bool isMocked;
 }
 
 abstract interface class LocationObservationSource {

@@ -14,10 +14,13 @@ import '../data/profile_image_encoder.dart';
 import '../data/staging_profile_media.dart';
 import '../data/supabase_profile_repository.dart';
 import 'widgets/profile_avatar.dart';
+import 'widgets/owner_cover_editor.dart';
+import 'widgets/owner_photo_menu.dart';
 import 'widgets/profile_tags_field.dart';
 
 class EditProfileScreen extends ConsumerWidget {
-  const EditProfileScreen({super.key});
+  const EditProfileScreen({this.photoAction, super.key});
+  final String? photoAction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +47,7 @@ class EditProfileScreen extends ConsumerWidget {
             ),
           );
         }
-        return EditProfileForm(profile: profile);
+        return EditProfileForm(profile: profile, photoAction: photoAction);
       },
       loading: () => MitzonePageBody(
         title: 'Edit Profile',
@@ -73,9 +76,10 @@ class EditProfileScreen extends ConsumerWidget {
 }
 
 class EditProfileForm extends ConsumerStatefulWidget {
-  const EditProfileForm({required this.profile, super.key});
+  const EditProfileForm({required this.profile, this.photoAction, super.key});
 
   final UserProfile profile;
+  final String? photoAction;
 
   @override
   ConsumerState<EditProfileForm> createState() => _EditProfileFormState();
@@ -91,6 +95,7 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
   ConnectionGoal? _connectionGoal;
   String? _newAvatarPath;
   bool _isSaving = false;
+  bool _removeAvatar = false;
 
   @override
   void initState() {
@@ -105,6 +110,16 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
       text: widget.profile.languages.join(', '),
     );
     _connectionGoal = widget.profile.connectionGoal;
+    if (widget.photoAction != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.photoAction == 'change') {
+          _pickImage();
+        } else if (widget.photoAction == 'remove') {
+          _stageRemoval();
+        }
+      });
+    }
   }
 
   @override
@@ -121,8 +136,11 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
     final picker = ref.read(avatarPickerProvider);
     try {
       final picked = await picker.pickFromGallery();
-      if (picked != null) {
-        setState(() => _newAvatarPath = picked.path);
+      if (picked != null && mounted) {
+        setState(() {
+          _newAvatarPath = picked.path;
+          _removeAvatar = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -130,6 +148,52 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
           context,
         ).showSnackBar(const SnackBar(content: Text('Failed to pick image.')));
       }
+    }
+  }
+
+  void _stageRemoval() {
+    if (ref.read(useStagingProfileMediaProvider) &&
+        !const bool.fromEnvironment('ENABLE_PROFILE_PHOTO_REMOVAL')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Profile photo removal is not available in this build.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _newAvatarPath = null;
+      _removeAvatar = true;
+    });
+  }
+
+  Future<void> _photoOptions() async {
+    final uri = _removeAvatar
+        ? null
+        : _newAvatarPath ?? widget.profile.avatarUri;
+    final image = ref.read(ownerAvatarImageProvider((widget.profile.id, uri)));
+    final action = await chooseProfilePhotoAction(
+      context,
+      hasPhoto: uri?.isNotEmpty ?? false,
+      canView: image != null,
+      canRemove:
+          !ref.read(useStagingProfileMediaProvider) ||
+          const bool.fromEnvironment('ENABLE_PROFILE_PHOTO_REMOVAL'),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case OwnerPhotoAction.view:
+        if (image != null) {
+          await viewProfileImage(context, 'Profile photo', image);
+        }
+      case OwnerPhotoAction.change:
+        await _pickImage();
+      case OwnerPhotoAction.remove:
+        _stageRemoval();
+      case null:
+        break;
     }
   }
 
@@ -142,7 +206,8 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
     final storage = ref.read(avatarStorageProvider);
     final oldAvatarUri = widget.profile.avatarUri;
     final remoteAvatar =
-        _newAvatarPath != null && ref.read(useStagingProfileMediaProvider);
+        (_newAvatarPath != null || _removeAvatar) &&
+        ref.read(useStagingProfileMediaProvider);
     String? stagedAvatarUri;
 
     try {
@@ -156,7 +221,7 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
       final updatedProfile = UserProfile(
         id: widget.profile.id,
         displayName: _nameController.text.trim(),
-        avatarUri: stagedAvatarUri ?? oldAvatarUri,
+        avatarUri: _removeAvatar ? null : stagedAvatarUri ?? oldAvatarUri,
         bio: _bioController.text.trim().isEmpty
             ? null
             : _bioController.text.trim(),
@@ -174,10 +239,9 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
 
       final repository = ref.read(profileRepositoryProvider);
       if (remoteAvatar && repository is SupabaseProfileRepository) {
-        final png = await encodeProfileImage(
-          File(_newAvatarPath!),
-          maxEdge: 640,
-        );
+        final png = _removeAvatar
+            ? null
+            : await encodeProfileImage(File(_newAvatarPath!), maxEdge: 640);
         await repository.saveProfileWithAvatar(updatedProfile, png);
         if (mounted) {
           ref.invalidate(
@@ -208,7 +272,8 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
 
     // The profile is committed. Cleanup must not turn a successful save into
     // a failure or remove the newly active avatar.
-    if (stagedAvatarUri != null && oldAvatarUri != null) {
+    if ((stagedAvatarUri != null || (_removeAvatar && !remoteAvatar)) &&
+        oldAvatarUri != null) {
       await _bestEffortDelete(oldAvatarUri);
     }
 
@@ -231,6 +296,12 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(
+      ownerAvatarImageProvider((
+        widget.profile.id,
+        _removeAvatar ? null : _newAvatarPath ?? widget.profile.avatarUri,
+      )),
+    );
     final theme = Theme.of(context);
 
     return MitzonePageBody(
@@ -245,10 +316,21 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
             Center(
               child: ProfileAvatar(
                 displayName: widget.profile.displayName,
-                avatarUri: _newAvatarPath ?? widget.profile.avatarUri,
+                avatarUri: _removeAvatar
+                    ? null
+                    : _newAvatarPath ?? widget.profile.avatarUri,
                 ownerId: widget.profile.id,
                 radius: 36,
-                onEdit: _pickImage,
+                onEdit: _isSaving ? null : _photoOptions,
+              ),
+            ),
+            Center(
+              child: OwnerCoverEditor(
+                profile: widget.profile,
+                builder: (cover) => TextButton(
+                  onPressed: _isSaving ? null : cover.open,
+                  child: const Text('Cover photo options'),
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),

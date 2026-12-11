@@ -156,7 +156,7 @@ void main() {
         );
         oneCard();
         expect(location.calls, 0);
-        await tap('Activate presence');
+        await tap(startOnHome ? 'Activate Presence' : 'Activate presence');
         await tap('Continue');
         expect(gateway.records, 1);
         expect(location.calls, 1);
@@ -171,13 +171,16 @@ void main() {
           reason: 'Restoration must not restart collection',
         );
         expect(gateway.refreshes, 0);
-        await tap('Stop');
+        await tap(startOnHome ? 'Stop' : 'Stop Presence');
         expect(gateway.stops, 1);
         router.go(startOnHome ? AppRoutes.home : detail);
         await tester.pumpAndSettle();
         oneCard();
         expect(find.text('Resume presence'), findsNothing);
-        expect(find.text('Activate presence'), findsOneWidget);
+        expect(
+          find.text(startOnHome ? 'Activate Presence' : 'Activate presence'),
+          findsOneWidget,
+        );
         await tester.pump(const Duration(minutes: 2));
         expect(location.calls, 1);
         // Attendance intent is independent of presence on the actual detail route.

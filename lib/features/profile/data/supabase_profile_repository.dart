@@ -99,11 +99,17 @@ class SupabaseProfileRepository
     );
   }
 
-  Future<void> saveProfileWithAvatar(UserProfile profile, Uint8List png) async {
+  Future<void> saveProfileWithAvatar(
+    UserProfile profile,
+    Uint8List? png,
+  ) async {
     _requireOwner(profile.id);
     await client.rpc<void>(
       'save_my_profile_with_avatar',
-      params: {'p_profile': _row(profile), 'p_png': base64Encode(png)},
+      params: {
+        'p_profile': _row(profile),
+        'p_png': png == null ? null : base64Encode(png),
+      },
     );
   }
 

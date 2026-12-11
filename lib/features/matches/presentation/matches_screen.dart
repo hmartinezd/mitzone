@@ -1,3 +1,4 @@
+import '../../profile/presentation/widgets/visitor_identity_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -119,23 +120,12 @@ class _EncounterCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                child: Text(
-                  user.displayName.isEmpty
-                      ? '?'
-                      : user.displayName.substring(0, 1),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  user.displayName,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-            ],
+          VisitorIdentityButton(
+            name: user.displayName,
+            peer: user.id,
+            avatarUri: user.avatarUri,
+            legacyOpen: () =>
+                context.push('/app/matches/profile/${user.id}/${encounter.id}'),
           ),
           const SizedBox(height: 16),
           if (event != null) ...[
@@ -256,8 +246,16 @@ class ConnectionRequestsSection extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  (r.isDirect
+                VisitorIdentityButton(
+                  peer: r.senderUserId,
+                  avatarUri: r.isDirect
+                      ? null
+                      : ref
+                            .watch(encounterProfileProvider(r.senderUserId))
+                            .value
+                            ?.avatarUri,
+                  name:
+                      (r.isDirect
                           ? ref.watch(directRequestSenderProvider(r.id)).value
                           : ref
                                 .watch(encounterProfileProvider(r.senderUserId))

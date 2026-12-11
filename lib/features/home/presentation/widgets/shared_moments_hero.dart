@@ -1,27 +1,84 @@
 import 'package:flutter/material.dart';
 
-/// Editorial introduction. No people, attendance or location state is invented.
-class SharedMomentsHero extends StatelessWidget {
-  const SharedMomentsHero({super.key});
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router/app_routes.dart';
+import '../../../../app/theme/app_spacing.dart';
+import '../../../../app/theme/valinor_colors.dart';
+
+class HomeMomentsCards extends StatelessWidget {
+  const HomeMomentsCards({required this.showDiary, super.key});
+
+  final bool showDiary;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Real moments, intentional connection.',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineLarge,
+        Expanded(
+          child: _MomentShortcut(
+            label: 'Shared Moments',
+            subtitle: "People you've crossed paths with.",
+            icon: Icons.people_outline,
+            onTap: () => context.go(AppRoutes.nearby),
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Your presence. Your choice.',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        if (showDiary) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: _MomentShortcut(
+              label: 'My Moments',
+              subtitle: "Keep the experiences you've lived.",
+              icon: Icons.photo_outlined,
+              onTap: () => context.push(AppRoutes.myMoments),
+            ),
+          ),
+        ],
       ],
+    ),
+  );
+}
+
+class _MomentShortcut extends StatelessWidget {
+  const _MomentShortcut({
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: ValinorColors.blue),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }

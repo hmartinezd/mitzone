@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mitzone/core/config/app_config.dart';
+import 'package:mitzone/core/config/app_environment.dart';
+import 'package:mitzone/core/providers/core_providers.dart';
 import 'package:mitzone/features/profile/domain/user_profile.dart';
 import 'package:mitzone/features/profile/presentation/edit_profile_screen.dart';
 import 'package:mitzone/features/profile/presentation/profile_details_screen.dart';
@@ -10,8 +13,13 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig.validated(env: AppEnvironment.local),
+          ),
+        ],
+        child: const MaterialApp(
           home: Scaffold(
             body: EditProfileForm(
               profile: UserProfile(id: 'test', displayName: 'Test'),

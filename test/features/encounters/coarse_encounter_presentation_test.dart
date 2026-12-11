@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mitzone/core/config/app_config.dart';
+import 'package:mitzone/core/config/app_environment.dart';
+import 'package:mitzone/core/providers/core_providers.dart';
 import 'package:mitzone/app/theme/app_theme.dart';
 import 'package:mitzone/features/connections/data/connection_providers.dart';
 import 'package:mitzone/features/connections/domain/connection_repository.dart';
@@ -28,6 +31,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig.validated(env: AppEnvironment.local),
+          ),
           encountersForCurrentUserProvider.overrideWithValue(
             AsyncData([encounter]),
           ),

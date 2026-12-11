@@ -31,6 +31,7 @@ import 'package:mitzone/features/chat/presentation/chat_screen.dart';
 import 'package:mitzone/features/profile/presentation/profile_screen.dart';
 import 'package:mitzone/features/navigation/presentation/main_navigation_shell.dart';
 import 'package:mitzone/features/connections/data/connection_providers.dart';
+import 'package:mitzone/features/connections/domain/connection_request.dart';
 
 class MockOnboardingStore implements OnboardingStatusStore {
   bool completed = false;
@@ -94,7 +95,7 @@ void main() {
 
   Widget createTestWidget({
     String? initialLocation,
-    VoidCallback? onIncomingRequestRead,
+    List<ConnectionRequest> Function()? readIncomingRequests,
   }) {
     return ProviderScope(
       overrides: [
@@ -105,11 +106,10 @@ void main() {
         onboardingStatusStoreProvider.overrideWithValue(onboardingStore),
         identityGatewayProvider.overrideWithValue(identityGateway),
         profileRepositoryProvider.overrideWithValue(profileRepo),
-        if (onIncomingRequestRead != null)
-          incomingConnectionRequestsProvider.overrideWith((ref) async {
-            onIncomingRequestRead();
-            return [];
-          }),
+        if (readIncomingRequests != null)
+          incomingConnectionRequestsProvider.overrideWith(
+            (ref) async => readIncomingRequests(),
+          ),
         if (initialLocation != null)
           routerInitialLocationProvider.overrideWithValue(initialLocation),
       ],
@@ -127,6 +127,7 @@ void main() {
       'returning to Nearby refreshes incoming requests without restarting',
       (tester) async {
         var reads = 0;
+        var requests = <ConnectionRequest>[];
         profileRepo.profile = const UserProfile(
           id: 'test-id',
           displayName: 'Test Owner',
@@ -134,10 +135,18 @@ void main() {
         await tester.pumpWidget(
           createTestWidget(
             initialLocation: AppRoutes.matches,
-            onIncomingRequestRead: () => reads++,
+            readIncomingRequests: () {
+              reads++;
+              return requests;
+            },
           ),
         );
         await tester.pumpAndSettle();
+        // Shared Moments is the default section and does not read Requests.
+        expect(reads, 0);
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Requests'));
+        await tester.pumpAndSettle();
+        expect(find.text('No incoming requests'), findsOneWidget);
         final initialReads = reads;
         expect(initialReads, greaterThan(0));
         await tester.tap(
@@ -148,6 +157,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(reads, initialReads);
+        requests = [
+          ConnectionRequest(
+            id: 'new-request',
+            senderUserId: 'peer',
+            recipientUserId: 'test-id',
+            encounterId: null,
+            createdAt: DateTime.utc(2026, 12, 10),
+            status: ConnectionRequestStatus.pending,
+          ),
+        ];
         await tester.tap(
           find.descendant(
             of: find.byType(NavigationBar),
@@ -156,7 +175,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(reads, greaterThan(initialReads));
+        expect(find.text('Accept'), findsOneWidget);
         final refreshed = reads;
+        requests = [];
         await tester.tap(
           find.descendant(
             of: find.byType(NavigationBar),
@@ -164,7 +185,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Requests'));
+        await tester.pumpAndSettle();
         expect(reads, greaterThan(refreshed));
+        expect(find.text('No incoming requests'), findsOneWidget);
         expect(
           tester
               .widget<NavigationBar>(find.byType(NavigationBar))

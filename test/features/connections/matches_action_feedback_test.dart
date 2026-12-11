@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mitzone/core/config/app_config.dart';
+import 'package:mitzone/core/config/app_environment.dart';
+import 'package:mitzone/core/providers/core_providers.dart';
 import 'package:mitzone/app/theme/app_theme.dart';
 import 'package:mitzone/core/auth/auth_providers.dart';
 import 'package:mitzone/core/identity/current_user_provider.dart';
@@ -103,6 +106,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig.validated(env: AppEnvironment.local),
+          ),
           productionModeProvider.overrideWithValue(true),
           currentUserIdProvider.overrideWithValue(const AsyncData('owner')),
           connectionRepositoryProvider.overrideWithValue(repo),

@@ -549,11 +549,8 @@ void main() {
       expectNoPresence();
       await selectTab('Home');
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Presence off'), findsOneWidget);
-      expect(
-        find.text('Real moments, intentional connection.'),
-        findsOneWidget,
-      );
+      expect(find.text('Activate Presence'), findsOneWidget);
+      expect(find.text('Shared Moments'), findsOneWidget);
       expect(find.text('Upcoming activities'), findsNothing);
       expectNoPresence();
       await selectTab('Explore');
@@ -565,11 +562,8 @@ void main() {
       expectNoPresence();
       await selectTab('Home');
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Presence off'), findsOneWidget);
-      expect(
-        find.text('Real moments, intentional connection.'),
-        findsOneWidget,
-      );
+      expect(find.text('Activate Presence'), findsOneWidget);
+      expect(find.text('Shared Moments'), findsOneWidget);
       expectNoPresence();
       await selectTab('Explore');
       expect(find.text('Plan to attend'), findsOneWidget);
